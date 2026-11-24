@@ -5,6 +5,7 @@ import '../../../../core/navigation/app_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimens.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../core/widgets/saku_icon.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/initials_avatar.dart';
 import '../../../../core/widgets/saku_buttons.dart';
@@ -49,9 +50,31 @@ class ServiceDetailPage extends StatelessWidget {
               'Estimasi pengerjaan: ${listing.deliveryDays} Hari',
           ];
 
+    // Listing milik sendiri: tidak ada chat ke diri sendiri.
+    final myId = AppConfig.useMockData
+        ? null
+        : AuthSession.instance.userId?.trim().toLowerCase();
+    final isOwnListing = myId != null &&
+        myId.isNotEmpty &&
+        listing.providerId.trim().toLowerCase() == myId;
+
     return SakuScreen(
       showBack: true,
       bottomBar: _ActionBar(listing: listing),
+      // Chat ke penyedia mengambang di kanan bawah (gaya tombol chat WA).
+      floatingAction: isOwnListing ? null : FloatingActionButton.extended(
+        key: const Key('detail-chat'),
+        heroTag: 'detail-chat',
+        onPressed: () => openDirectOrderChat(context, listing),
+        backgroundColor: AppColors.primary,
+        foregroundColor: Colors.white,
+        elevation: 4,
+        icon: const SakuIcon(SakuIcons.chat, size: 20, color: Colors.white),
+        label: Text(
+          listing.isRequest ? 'Chat Klien' : 'Chat Penyedia',
+          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+        ),
+      ),
       children: [
         Text(
           listing.isRequest ? 'Detail Kebutuhan Proyek' : 'Detail Layanan Jasa',
@@ -352,7 +375,8 @@ class _HeroGlassPill extends StatelessWidget {
   }
 }
 
-/// "Sticky service actions": Chat Diskusi (120) + aksi utama (223).
+/// "Sticky service actions": aksi utama selebar layar. Chat Diskusi kini
+/// tombol mengambang (lihat `floatingAction` di atas).
 class _ActionBar extends StatelessWidget {
   const _ActionBar({required this.listing});
 
@@ -399,34 +423,17 @@ class _ActionBar extends StatelessWidget {
               );
 
     return StickyActionBar(
-      child: Row(
-        spacing: 10,
-        children: [
-          Expanded(
-            flex: 120,
-            child: SakuButton(
-              key: const Key('detail-chat'),
-              label: 'Chat Diskusi',
-              variant: SakuButtonVariant.outline,
-              onPressed: () => openDirectOrderChat(context, listing),
-            ),
-          ),
-          Expanded(
-            flex: 223,
-            child: SakuButton(
-              key: const Key('detail-order'),
-              label: label,
-              variant: variant,
-              onPressed: () {
-                if (listing.isRequest) {
-                  openDirectOrderChat(context, listing);
-                } else {
-                  go(route);
-                }
-              },
-            ),
-          ),
-        ],
+      child: SakuButton(
+        key: const Key('detail-order'),
+        label: label,
+        variant: variant,
+        onPressed: () {
+          if (listing.isRequest) {
+            openDirectOrderChat(context, listing);
+          } else {
+            go(route);
+          }
+        },
       ),
     );
   }

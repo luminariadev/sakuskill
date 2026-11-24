@@ -39,6 +39,7 @@ class _OrderChatPageState extends State<OrderChatPage> {
   Timer? _pollTimer;
   Timer? _clockTimer;
   String _liveClock = formatClockSeconds(DateTime.now());
+  final _input = TextEditingController();
 
   EscrowOrderModel? _resolveOrder(BuildContext context) {
     if (_overrideOrder != null) return _overrideOrder;
@@ -99,6 +100,7 @@ class _OrderChatPageState extends State<OrderChatPage> {
   void dispose() {
     _clockTimer?.cancel();
     _pollTimer?.cancel();
+    _input.dispose();
     super.dispose();
   }
 
@@ -212,6 +214,14 @@ class _OrderChatPageState extends State<OrderChatPage> {
     } finally {
       if (!silent && mounted) setState(() => _loadingMessages = false);
     }
+  }
+
+  Future<void> _sendFromBar(EscrowOrderModel? currentOrder) async {
+    final text = _input.text.trim();
+    if (text.isEmpty || _sendingMessage) return;
+    SakuMotion.tick();
+    final ok = await _handleSendMessage(text, currentOrder);
+    if (ok && mounted) _input.clear();
   }
 
   Future<bool> _handleSendMessage(
@@ -525,6 +535,13 @@ class _OrderChatPageState extends State<OrderChatPage> {
     return SakuScreen(
       background: AppColors.canvasLight,
       showBack: true,
+      // Kolom ketik menempel di bawah & naik di atas keyboard (gaya WhatsApp).
+      bottomBar: ChatComposerBar(
+        controller: _input,
+        sending: _sendingMessage,
+        hint: 'Ketik pesan kesepakatan...',
+        onSend: () => _sendFromBar(currentOrder),
+      ),
       children: [
         PageHeader(providerName),
         Row(
@@ -613,6 +630,7 @@ class _OrderChatPageState extends State<OrderChatPage> {
             initial: _messages,
             messages: _messages,
             sending: _sendingMessage,
+            showComposer: false,
             onSendMessage: (text) => _handleSendMessage(text, currentOrder),
           ),
         ],

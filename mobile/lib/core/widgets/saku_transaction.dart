@@ -10,7 +10,8 @@ import 'saku_icon.dart';
 
 /// Satu pesan chat.
 class ChatMessage {
-  const ChatMessage({required this.text, required this.time, this.mine = false});
+  const ChatMessage(
+      {required this.text, required this.time, this.mine = false});
 
   final String text;
   final String time;
@@ -19,9 +20,10 @@ class ChatMessage {
   final bool mine;
 }
 
-/// Gelembung chat (Figma "Chat & service molecules"): lebar maks 310,
-/// padding 12, radius 14, teks 14/20. Klien abu #F1F5F9, saya hijau
-/// #ECFDF5 dengan teks #065F46.
+/// Gelembung chat gaya WhatsApp: ujung lancip di sisi pengirim (atas kanan
+/// untuk saya, atas kiri untuk lawan), jam & centang di pojok kanan bawah,
+/// bayangan tipis agar gelembung terlihat mengambang di atas latar.
+/// Warna dari token: saya hijau muda (ungu di ruang barter), lawan putih.
 class ChatBubble extends StatelessWidget {
   const ChatBubble({super.key, required this.message, this.barter = false});
 
@@ -33,63 +35,66 @@ class ChatBubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final mine = message.mine;
-    final bubbleRadius = BorderRadius.only(
-      topLeft: const Radius.circular(16),
-      topRight: const Radius.circular(16),
-      bottomLeft: Radius.circular(mine ? 16 : 4),
-      bottomRight: Radius.circular(mine ? 4 : 16),
-    );
-
+    const r = Radius.circular(12);
+    const tip = Radius.circular(2);
+    final textColor = mine
+        ? (barter ? AppColors.bubbleBarterText : AppColors.bubbleProviderText)
+        : AppColors.textPrimary;
     return Align(
       alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 310),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-          decoration: BoxDecoration(
-            color: mine
-                ? (barter ? AppColors.barterSurface : AppColors.bubbleProvider)
-                : AppColors.bubbleClient,
-            borderRadius: bubbleRadius,
-            border: mine
-                ? null
-                : Border.all(color: AppColors.borderLight),
+      child: Container(
+        margin: EdgeInsets.only(left: mine ? 48 : 0, right: mine ? 0 : 48),
+        padding: const EdgeInsets.fromLTRB(10, 7, 10, 6),
+        decoration: BoxDecoration(
+          color: mine
+              ? (barter ? AppColors.barterSurface : AppColors.bubbleProvider)
+              : AppColors.cardSurface,
+          borderRadius: BorderRadius.only(
+            topLeft: mine ? r : tip,
+            topRight: mine ? tip : r,
+            bottomLeft: r,
+            bottomRight: r,
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 5,
-            children: [
-              Text(
-                message.text,
-                style: TextStyle(
-                  fontSize: 13.5,
-                  height: 19 / 13.5,
-                  color: mine
-                      ? (barter
-                          ? AppColors.bubbleBarterText
-                          : AppColors.bubbleProviderText)
-                      : AppColors.textPrimary,
-                ),
-              ),
-              Align(
-                alignment: Alignment.bottomRight,
-                child: Text(
-                  mine ? '${message.time}  ✓✓' : message.time,
-                  style: TextStyle(
-                    fontSize: 10,
-                    height: 14 / 10,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                    color: mine
-                        ? (barter
-                            ? AppColors.bubbleBarterText.withValues(alpha: 0.72)
-                            : AppColors.bubbleProviderText
-                                .withValues(alpha: 0.72))
-                        : AppColors.textSecondary,
+          boxShadow: const [
+            BoxShadow(
+                color: Color(0x14000000), blurRadius: 3, offset: Offset(0, 1)),
+          ],
+        ),
+        // Jam menempel di kanan bawah; teks pendek berbagi baris dengan jam.
+        child: Wrap(
+          alignment: WrapAlignment.end,
+          crossAxisAlignment: WrapCrossAlignment.end,
+          spacing: 8,
+          children: [
+            Text(
+              message.text,
+              style: TextStyle(fontSize: 14, height: 19 / 14, color: textColor),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 3,
+                children: [
+                  Text(
+                    message.time,
+                    style: const TextStyle(
+                      fontSize: 10,
+                      height: 14 / 10,
+                      color: AppColors.textSecondary,
+                    ),
                   ),
-                ),
+                  if (mine)
+                    const Icon(
+                      Icons.done_all_rounded,
+                      size: 14,
+                      color: AppColors.escrowText,
+                      semanticLabel: 'Terkirim',
+                    ),
+                ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -97,7 +102,9 @@ class ChatBubble extends StatelessWidget {
 }
 
 /// Daftar pesan + kolom ketik. Pesan baru meluncur masuk dari bawah.
-/// Daftar pesan + kolom ketik. Pesan baru meluncur masuk dari bawah.
+///
+/// [showComposer] false bila halaman memasang [ChatComposerBar] yang
+/// menempel di bawah layar (seperti WhatsApp).
 class ChatThread extends StatefulWidget {
   const ChatThread({
     super.key,
@@ -107,8 +114,10 @@ class ChatThread extends StatefulWidget {
     this.sending = false,
     this.hint = 'Ketik pesan kesepakatan...',
     this.barter = false,
+    this.showComposer = true,
   });
 
+  final bool showComposer;
   final List<ChatMessage> initial;
   final List<ChatMessage>? messages;
   final Future<bool> Function(String text)? onSendMessage;
@@ -158,91 +167,139 @@ class _ChatThreadState extends State<ChatThread> {
   Widget build(BuildContext context) {
     final displayed = widget.messages ?? _localMessages;
     return Column(
-      spacing: 16,
+      spacing: 6,
       children: [
         for (var i = 0; i < displayed.length; i++)
           FadeSlideIn(
-            key: ValueKey('msg-$i-${displayed[i].time}-${displayed[i].text.hashCode}'),
+            key: ValueKey(
+                'msg-$i-${displayed[i].time}-${displayed[i].text.hashCode}'),
             index: i < widget.initial.length ? i : 0,
             child: ChatBubble(message: displayed[i], barter: widget.barter),
           ),
-        ChatComposer(controller: _input, hint: widget.hint, onSend: _send),
+        if (widget.showComposer) ...[
+          const SizedBox(height: 10),
+          ChatComposer(controller: _input, hint: widget.hint, onSend: _send),
+        ],
       ],
     );
   }
 }
 
-/// Kolom ketik pesan (Figma "+  Ketik pesan kesepakatan...  ➤").
+/// Kolom ketik gaya WhatsApp: kotak pesan membulat + tombol kirim bulat
+/// hijau di sebelahnya.
 class ChatComposer extends StatelessWidget {
   const ChatComposer({
     super.key,
     required this.controller,
     required this.onSend,
     this.hint = 'Ketik pesan...',
+    this.sending = false,
   });
 
   final TextEditingController controller;
   final VoidCallback onSend;
   final String hint;
+  final bool sending;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 5, 6, 5),
-      decoration: BoxDecoration(
-        color: AppColors.cardSurface,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: AppColors.borderLight),
-        boxShadow: AppShadows.card,
-      ),
-      child: Row(
-        children: [
-          const SakuIcon(SakuIcons.plus, size: 18, color: AppColors.textSecondary),
-          const SizedBox(width: 10),
-          Expanded(
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      spacing: 8,
+      children: [
+        Expanded(
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(16, 0, 8, 0),
+            constraints: const BoxConstraints(minHeight: 46),
+            alignment: Alignment.centerLeft,
+            decoration: BoxDecoration(
+              color: AppColors.cardSurface,
+              borderRadius: BorderRadius.circular(AppRadius.pill),
+              boxShadow: const [
+                BoxShadow(
+                    color: Color(0x14000000),
+                    blurRadius: 4,
+                    offset: Offset(0, 1)),
+              ],
+            ),
             child: TextField(
               key: const Key('chat-input'),
               controller: controller,
               onSubmitted: (_) => onSend(),
               textInputAction: TextInputAction.send,
-              style: const TextStyle(fontSize: 13, color: AppColors.textPrimary),
+              minLines: 1,
+              maxLines: 4,
+              style:
+                  const TextStyle(fontSize: 14, color: AppColors.textPrimary),
               decoration: InputDecoration(
                 isDense: true,
                 filled: false,
+                contentPadding: const EdgeInsets.symmetric(vertical: 12),
                 border: InputBorder.none,
                 enabledBorder: InputBorder.none,
                 focusedBorder: InputBorder.none,
                 hintText: hint,
                 hintStyle: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                  color: AppColors.textSecondary,
-                ),
+                    fontSize: 13, color: AppColors.textSecondary),
               ),
             ),
           ),
-          Material(
-            color: AppColors.primary,
-            shape: const CircleBorder(),
-            child: InkWell(
-              key: const Key('chat-send'),
-              customBorder: const CircleBorder(),
-              onTap: onSend,
-              child: const SizedBox(
-                width: 36,
-                height: 36,
-                child: Center(
-                  child: SakuIcon(
-                    SakuIcons.send,
-                    size: 17,
-                    color: Colors.white,
-                    semanticLabel: 'Kirim',
-                  ),
-                ),
-              ),
-            ),
+        ),
+        Material(
+          color: AppColors.primary,
+          shape: const CircleBorder(),
+          child: IconButton(
+            key: const Key('chat-send'),
+            tooltip: 'Kirim',
+            onPressed: sending ? null : onSend,
+            constraints: const BoxConstraints.tightFor(width: 46, height: 46),
+            icon: sending
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                        strokeWidth: 2, color: Colors.white),
+                  )
+                : const SakuIcon(SakuIcons.send, size: 20, color: Colors.white),
           ),
-        ],
+        ),
+      ],
+    );
+  }
+}
+
+/// [ChatComposer] yang menempel di bawah layar dan ikut naik di atas
+/// keyboard. Pasang di `SakuScreen.bottomBar`.
+class ChatComposerBar extends StatelessWidget {
+  const ChatComposerBar({
+    super.key,
+    required this.controller,
+    required this.onSend,
+    this.hint = 'Ketik pesan...',
+    this.sending = false,
+  });
+
+  final TextEditingController controller;
+  final VoidCallback onSend;
+  final String hint;
+  final bool sending;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: ColoredBox(
+        color: AppColors.canvasLight,
+        child: SafeArea(
+          top: false,
+          minimum: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+          child: ChatComposer(
+            controller: controller,
+            onSend: onSend,
+            hint: hint,
+            sending: sending,
+          ),
+        ),
       ),
     );
   }
@@ -429,7 +486,8 @@ class AmountRow extends StatelessWidget {
             fontWeight: FontWeight.w700,
             color: AppColors.textPrimary,
           )
-        : const TextStyle(fontSize: 13, height: 18 / 13, color: AppColors.textSecondary);
+        : const TextStyle(
+            fontSize: 13, height: 18 / 13, color: AppColors.textSecondary);
     return Row(
       children: [
         Expanded(child: Text(label, style: style)),
@@ -478,7 +536,8 @@ class SelectableOption extends StatelessWidget {
             color: selected ? AppColors.primarySurface : AppColors.cardSurface,
             borderRadius: AppRadius.cardBr,
             border: Border.all(
-              color: selected ? AppColors.primarySurface : AppColors.borderLight,
+              color:
+                  selected ? AppColors.primarySurface : AppColors.borderLight,
             ),
           ),
           child: Text(
@@ -587,10 +646,12 @@ class InlineChoice extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 12,
                         height: 17 / 12,
-                        fontWeight: i == selected ? FontWeight.w700 : FontWeight.w500,
+                        fontWeight:
+                            i == selected ? FontWeight.w700 : FontWeight.w500,
                         color: AppColors.primaryPressed,
                       ),
-                      child: Text(i == selected ? '◉ ${options[i]}' : options[i]),
+                      child:
+                          Text(i == selected ? '◉ ${options[i]}' : options[i]),
                     ),
                   ),
                 ),
@@ -605,7 +666,10 @@ class InlineChoice extends StatelessWidget {
 /// Lingkaran sukses 64 px dengan ✓ (Figma "Success icon"). Muncul sekali
 /// dengan skala 0.7 → 1 (easeOutBack, 420 ms) — perayaan kecil, tidak heboh.
 class SuccessBadge extends StatelessWidget {
-  const SuccessBadge({super.key, this.color = AppColors.primary, this.surface = AppColors.primarySurface});
+  const SuccessBadge(
+      {super.key,
+      this.color = AppColors.primary,
+      this.surface = AppColors.primarySurface});
 
   final Color color;
   final Color surface;
@@ -658,7 +722,8 @@ class StarRating extends StatelessWidget {
               },
               child: AnimatedSwitcher(
                 duration: SakuMotion.fast,
-                transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
+                transitionBuilder: (c, a) =>
+                    ScaleTransition(scale: a, child: c),
                 child: Text(
                   i <= value ? '★' : '☆',
                   key: ValueKey(i <= value),

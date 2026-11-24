@@ -22,6 +22,7 @@ class SakuScreen extends StatelessWidget {
     this.showBack = false,
     this.onBack,
     this.bottomBar,
+    this.floatingAction,
     this.padding = const EdgeInsets.fromLTRB(20, 16, 20, 24),
     this.animateIn = true,
     this.crossAxisAlignment = CrossAxisAlignment.start,
@@ -33,6 +34,9 @@ class SakuScreen extends StatelessWidget {
   final bool showBack;
   final VoidCallback? onBack;
   final Widget? bottomBar;
+
+  /// Tombol mengambang di kanan bawah, di atas [bottomBar].
+  final Widget? floatingAction;
   final EdgeInsets padding;
   final bool animateIn;
   final CrossAxisAlignment crossAxisAlignment;
@@ -40,8 +44,7 @@ class SakuScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final items = <Widget>[
-      if (showBack)
-        BackArrowButton(onPressed: onBack),
+      if (showBack) BackArrowButton(onPressed: onBack),
       ...children,
     ];
     return Scaffold(
@@ -69,13 +72,15 @@ class SakuScreen extends StatelessWidget {
         ),
       ),
       bottomNavigationBar: bottomBar,
+      floatingActionButton: floatingAction,
     );
   }
 }
 
 /// Panah kembali hijau (Figma "←" 22–24px emerald) dengan area sentuh minimal 44×44 dp.
 class BackArrowButton extends StatelessWidget {
-  const BackArrowButton({super.key, this.onPressed, this.color = AppColors.primary});
+  const BackArrowButton(
+      {super.key, this.onPressed, this.color = AppColors.primary});
 
   final VoidCallback? onPressed;
   final Color color;
