@@ -210,8 +210,9 @@ class ChatComposer extends StatelessWidget {
         Expanded(
           child: Container(
             padding: const EdgeInsets.fromLTRB(16, 0, 8, 0),
+            // Tanpa `alignment`: Container ber-alignment melebar ke tinggi
+            // maksimum, sehingga di bottomBar kolom ketik memenuhi layar.
             constraints: const BoxConstraints(minHeight: 46),
-            alignment: Alignment.centerLeft,
             decoration: BoxDecoration(
               color: AppColors.cardSurface,
               borderRadius: BorderRadius.circular(AppRadius.pill),
@@ -293,11 +294,17 @@ class ChatComposerBar extends StatelessWidget {
         child: SafeArea(
           top: false,
           minimum: const EdgeInsets.fromLTRB(12, 8, 12, 10),
-          child: ChatComposer(
-            controller: controller,
-            onSend: onSend,
-            hint: hint,
-            sending: sending,
+          // bottomNavigationBar memberi batas tinggi longgar; paksa setinggi isi.
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ChatComposer(
+                controller: controller,
+                onSend: onSend,
+                hint: hint,
+                sending: sending,
+              ),
+            ],
           ),
         ),
       ),
