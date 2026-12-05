@@ -16,6 +16,7 @@ export function AppContent() {
   const [activeTab, setActiveTab] = useState('dashboard');
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [lastSyncedAt, setLastSyncedAt] = useState('');
+  const [syncError, setSyncError] = useState('');
 
   const [dashboardData, setDashboardData] = useState(null);
   const [users, setUsers] = useState([]);
@@ -38,12 +39,22 @@ export function AppContent() {
           adminApi.getEscrow(),
         ]);
 
+        const results = [dash, u, l, d, r, e];
         if (dash.status === 'fulfilled') setDashboardData(dash.value);
         if (u.status === 'fulfilled') setUsers(u.value);
         if (l.status === 'fulfilled') setListings(l.value);
         if (d.status === 'fulfilled') setDisputes(d.value);
         if (r.status === 'fulfilled') setReports(r.value);
         if (e.status === 'fulfilled') setEscrowData(e.value);
+
+        const failed = results.find((item) => item.status === 'rejected');
+        if (failed) {
+          setSyncError(
+            failed.reason?.message || 'Sebagian modul gagal sinkron dengan database.'
+          );
+        } else {
+          setSyncError('');
+        }
 
         setLastSyncedAt(
           new Date().toLocaleTimeString('id-ID', {
@@ -66,8 +77,19 @@ export function AppContent() {
       if (document.visibilityState === 'visible') {
         loadAllData({ silent: true });
       }
-    }, 15000);
-    return () => clearInterval(timer);
+    }, 8000);
+    const onFocusOrVisible = () => {
+      if (document.visibilityState === 'visible') {
+        loadAllData({ silent: true });
+      }
+    };
+    window.addEventListener('focus', onFocusOrVisible);
+    document.addEventListener('visibilitychange', onFocusOrVisible);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('focus', onFocusOrVisible);
+      document.removeEventListener('visibilitychange', onFocusOrVisible);
+    };
   }, [token, loadAllData]);
 
   if (authLoading) {
@@ -165,6 +187,18 @@ export function AppContent() {
 
         <main className="flex-1 px-6 py-5 overflow-y-auto">
           <div className="max-w-7xl mx-auto">
+            {syncError && (
+              <div className="mb-4 px-4 py-2.5 rounded-2xl bg-[#FEF2F2] border border-[#FECACA] text-xs font-semibold text-[#DC2626] flex items-center justify-between gap-3">
+                <span>Sinkronisasi real-time terkendala: {syncError}</span>
+                <button
+                  type="button"
+                  onClick={() => loadAllData()}
+                  className="px-3 py-1 rounded-xl bg-white border border-[#FECACA] hover:bg-[#FEE2E2] text-[11px] font-bold shrink-0"
+                >
+                  Coba Lagi
+                </button>
+              </div>
+            )}
             {activeTab === 'dashboard' && (
               <DashboardPage data={dashboardData} setActiveTab={setActiveTab} />
             )}

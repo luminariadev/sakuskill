@@ -55,6 +55,32 @@ abstract class EscrowRepository {
 
   Future<EscrowActionResult<EscrowPaymentModel>> fetchPayment(String orderId);
 
+  Future<EscrowActionResult<EscrowPaymentModel>> payWithWallet(String orderId);
+
+  Future<EscrowActionResult<EscrowPaymentModel>> createMidtransSnap(
+    String orderId,
+  );
+
+  Future<EscrowActionResult<MidtransCheckResultModel>> checkMidtransStatus(
+    String orderId,
+  );
+
+  Future<EscrowActionResult<WalletSummaryModel>> fetchWalletSummary();
+
+  Future<EscrowActionResult<int>> withdrawWallet({
+    required int nominal,
+    required String methodLabel,
+    required String destinationAccount,
+  });
+
+  Future<EscrowActionResult<MidtransTopupSnapModel>> createTopupMidtrans(
+    int nominal,
+  );
+
+  Future<EscrowActionResult<MidtransCheckResultModel>> confirmTopupMidtrans(
+    String midtransOrderId,
+  );
+
   Future<EscrowActionResult<void>> confirmCompletion(String orderId);
 
   Future<EscrowActionResult<void>> submitReview({

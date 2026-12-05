@@ -102,9 +102,9 @@ class AdminService {
         `),
         db.query(`
           SELECT
-            COALESCE(SUM(CASE WHEN p.status_kode = 'success' AND o.status_kode IN ('in_progress','completion_requested','disputed') THEN p.nominal ELSE 0 END), 0)::numeric AS ditahan,
+            COALESCE(SUM(CASE WHEN p.status_kode = 'success' AND o.status_kode IN ('accepted','in_progress','completion_requested','disputed') THEN p.nominal ELSE 0 END), 0)::numeric AS ditahan,
             COALESCE(SUM(CASE WHEN p.status_kode = 'success' AND o.status_kode = 'completed' THEN p.nominal ELSE 0 END), 0)::numeric AS dilepas,
-            COUNT(CASE WHEN p.status_kode = 'success' AND o.status_kode IN ('in_progress','completion_requested','disputed') THEN 1 END)::int AS escrow_aktif_count
+            COUNT(CASE WHEN p.status_kode = 'success' AND o.status_kode IN ('accepted','in_progress','completion_requested','disputed') THEN 1 END)::int AS escrow_aktif_count
           FROM payments p
           JOIN orders o ON o.order_id = p.order_id
         `),
@@ -331,6 +331,7 @@ class AdminService {
         u.status_verifikasi,
         u.deskripsi_profil,
         u.foto_profil,
+        COALESCE(u.saldo_dompet, 100000.00) AS saldo_dompet,
         COALESCE(u.status_akun, 'Aktif') AS status_akun,
         u.catatan_sanksi,
         u.dibuat_pada,
@@ -376,6 +377,7 @@ class AdminService {
       kampus: CAMPUS_LABEL,
       deskripsi_profil: u.deskripsi_profil || '',
       foto_profil: u.foto_profil || null,
+      saldo_dompet: Number(u.saldo_dompet ?? 100000),
       status_verifikasi: u.status_verifikasi,
       status_akun: u.status_akun || 'Aktif',
       catatan_sanksi: u.catatan_sanksi || null,
@@ -1041,6 +1043,7 @@ class AdminService {
           o.dibuat_pada,
           o.diubah_pada,
           p.nominal AS payment_nominal,
+          p.metode_simulasi,
           p.status_kode AS payment_status_kode,
           p.status_pembayaran::text AS payment_status_label,
           p.referensi_simulasi,
@@ -1088,7 +1091,11 @@ class AdminService {
         } else if (code === 'disputed' || o.status_pesanan === 'Dalam Sengketa') {
           statusEscrow = 'Dibekukan (Sengketa)';
           heldTotal += nominalNum;
-        } else if (code === 'in_progress' || code === 'completion_requested') {
+        } else if (
+          code === 'accepted' ||
+          code === 'in_progress' ||
+          code === 'completion_requested'
+        ) {
           statusEscrow = 'Ditahan Simulasi (Escrow)';
           heldTotal += nominalNum;
         } else {
@@ -1104,6 +1111,7 @@ class AdminService {
         pihak: `${o.pelanggan_nama} → ${o.penyedia_nama}`,
         nominal: formatRupiah(nominalNum),
         nominal_angka: nominalNum,
+        metode_pembayaran: o.metode_simulasi || 'SIMULASI_MVP',
         referensi: o.referensi_simulasi || '-',
         status_escrow: statusEscrow,
         status_pesanan: o.status_pesanan,

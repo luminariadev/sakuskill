@@ -101,9 +101,9 @@ Future<void> showQuickActionSheet(BuildContext context) {
                         key: const Key('quick-request'),
                         icon: SakuIcons.search,
                         tone: SakuTone.escrow,
-                        title: 'Cari Jasa / Buat Permintaan',
+                        title: 'Cari Jasa Sekitar',
                         subtitle:
-                            'Posting kebutuhan proyek agar ditemukan talenta sekitar.',
+                            'Temukan penyedia jasa atau mitra barter terdekat.',
                         onTap: () => go(AppRoutes.search),
                       ),
                     ),

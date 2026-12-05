@@ -16,6 +16,123 @@ class PaymentsController {
     }
   }
 
+  async payWallet(req, res, next) {
+    try {
+      const result = await paymentsService.payWithWallet(req.validated.params.orderId, req.user);
+      return sendSuccess(res, {
+        statusCode: 200,
+        message: 'Pembayaran via Saldo Dompet berhasil. Dana dikunci aman di Rekening Escrow SakuSkill.',
+        data: result,
+      });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async createMidtransSnap(req, res, next) {
+    try {
+      const result = await paymentsService.createMidtransSnapForOrder(
+        req.validated.params.orderId,
+        req.user
+      );
+      return sendSuccess(res, {
+        statusCode: 201,
+        message: 'Sesi pembayaran Midtrans Sandbox berhasil dibuat.',
+        data: result,
+      });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async checkMidtransStatus(req, res, next) {
+    try {
+      const result = await paymentsService.checkMidtransOrderStatus(
+        req.validated.params.orderId,
+        req.user
+      );
+      return sendSuccess(res, {
+        statusCode: 200,
+        message: result.paid
+          ? 'Pembayaran Midtrans Sandbox telah terkonfirmasi lunas.'
+          : result.message || 'Menunggu penyelesaian pembayaran Midtrans.',
+        data: result,
+      });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async midtransWebhook(req, res, next) {
+    try {
+      const result = await paymentsService.handleMidtransWebhook(req.body);
+      return sendSuccess(res, {
+        statusCode: 200,
+        message: 'Webhook Midtrans diproses.',
+        data: result,
+      });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async getWalletSummary(req, res, next) {
+    try {
+      const result = await paymentsService.getWalletSummary(req.user.user_id);
+      return sendSuccess(res, {
+        statusCode: 200,
+        message: 'Ringkasan dompet SakuSkill berhasil dimuat.',
+        data: result,
+      });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async withdrawWallet(req, res, next) {
+    try {
+      const result = await paymentsService.withdrawWallet(req.user.user_id, req.validated.body);
+      return sendSuccess(res, {
+        statusCode: 200,
+        message: 'Penarikan saldo berhasil dicatat.',
+        data: result,
+      });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async topupMidtransSnap(req, res, next) {
+    try {
+      const result = await paymentsService.createTopupMidtransSnap(
+        req.user,
+        req.validated.body.nominal
+      );
+      return sendSuccess(res, {
+        statusCode: 201,
+        message: 'Sesi Top Up Midtrans Sandbox berhasil dibuat.',
+        data: result,
+      });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async confirmTopupMidtrans(req, res, next) {
+    try {
+      const result = await paymentsService.confirmTopupMidtrans(req.user, req.validated.body);
+      return sendSuccess(res, {
+        statusCode: 200,
+        message: result.paid
+          ? 'Top Up saldo dompet berhasil dikonfirmasi.'
+          : 'Pembayaran Top Up masih menunggu konfirmasi di Midtrans Sandbox.',
+        data: result,
+      });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
   async simulateSuccess(req, res, next) {
     try {
       const updated = await paymentsService.simulateSuccess(

@@ -11,6 +11,7 @@ class UsersRepository {
         u.status_verifikasi,
         u.deskripsi_profil,
         u.foto_profil,
+        COALESCE(u.saldo_dompet, 100000.00) AS saldo_dompet,
         u.dibuat_pada,
         COALESCE(ROUND(AVG(r.rating)::numeric, 2), 0.00) AS rata_rata_rating,
         COUNT(r.review_id)::int AS jumlah_ulasan
@@ -42,6 +43,7 @@ class UsersRepository {
 
     return {
       ...userRows[0],
+      saldo_dompet: parseFloat(userRows[0].saldo_dompet || 0),
       rata_rata_rating: parseFloat(userRows[0].rata_rata_rating),
       keterampilan: skills,
       portofolio: portfolio,

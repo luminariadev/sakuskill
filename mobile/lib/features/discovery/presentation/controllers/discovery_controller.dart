@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../../core/config/app_config.dart';
+import '../../../auth/data/auth_session.dart';
 import '../../domain/entities/discovery_filter.dart';
 import '../../domain/entities/service_category.dart';
 import '../../domain/entities/service_listing.dart';
@@ -21,7 +22,22 @@ class DiscoveryController extends ChangeNotifier {
     DiscoveryFilter initialFilter = const DiscoveryFilter(),
   })  : _searchNearby = searchNearby,
         _getCategories = getCategories,
-        _filter = initialFilter;
+        _filter = initialFilter {
+    catalogRevision.addListener(_onCatalogChanged);
+  }
+
+  /// Sinyal global saat pengguna menambah, mengubah, atau menghapus jasa milik
+  /// sendiri agar Beranda/Explore otomatis memperbarui feed.
+  static final ValueNotifier<int> catalogRevision = ValueNotifier<int>(0);
+
+  static void notifyCatalogChanged() {
+    catalogRevision.value++;
+  }
+
+  void _onCatalogChanged() {
+    if (_disposed || _status == DiscoveryStatus.initial) return;
+    _load();
+  }
 
   final SearchNearbyServices _searchNearby;
   final GetServiceCategories _getCategories;
@@ -127,7 +143,14 @@ class DiscoveryController extends ChangeNotifier {
     try {
       final result = await _searchNearby(_filter);
       if (requestId != _requestId) return; // respons usang, abaikan
-      _listings = result.listings;
+      final myId = AppConfig.useMockData
+          ? null
+          : AuthSession.instance.userId?.trim().toLowerCase();
+      _listings = (myId != null && myId.isNotEmpty)
+          ? result.listings
+              .where((l) => l.providerId.trim().toLowerCase() != myId)
+              .toList(growable: false)
+          : result.listings;
       _isFallback = result.isFallback;
       _status = DiscoveryStatus.success;
 
@@ -153,6 +176,7 @@ class DiscoveryController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    catalogRevision.removeListener(_onCatalogChanged);
     super.dispose();
   }
 }

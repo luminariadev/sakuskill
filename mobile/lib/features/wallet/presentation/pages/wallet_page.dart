@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/di/app_dependencies.dart';
 import '../../../../core/motion/saku_motion.dart';
@@ -13,6 +14,7 @@ import '../../../../core/widgets/saku_form.dart';
 import '../../../../core/widgets/saku_screen.dart';
 import '../../../../core/widgets/saku_surfaces.dart';
 import '../../../activity/presentation/pages/activity_page.dart';
+import '../../../escrow/data/models/escrow_payment_model.dart';
 
 /// Figma "25 · Dompet SakuSkill" — desain claymorphism & glassmorphism
 /// tersinkron penuh dengan [AccountFinanceStore].
@@ -29,6 +31,9 @@ class _WalletPageState extends State<WalletPage> {
   final _amountCtrl = TextEditingController();
   final _accountCtrl = TextEditingController();
   bool _synced = false;
+  bool _withdrawing = false;
+  bool _toppingUp = false;
+  MidtransTopupSnapModel? _pendingTopup;
 
   static const _methods = ['Transfer Bank', 'E-Wallet'];
   static const _bankChannels = ['BCA', 'Mandiri', 'BRI', 'BNI'];
@@ -71,7 +76,8 @@ class _WalletPageState extends State<WalletPage> {
     setState(() => _amountCtrl.text = availableBalance.toString());
   }
 
-  void _submitWithdraw(int availableBalance) {
+  Future<void> _submitWithdraw(int availableBalance) async {
+    if (_withdrawing) return;
     if (_destination == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -86,11 +92,16 @@ class _WalletPageState extends State<WalletPage> {
     final channels = _destination == 1 ? _ewalletChannels : _bankChannels;
     final channel = channels[_channelIndex.clamp(0, channels.length - 1)];
     final methodLabel = '${_methods[_destination!]} ($channel)';
-    final error = AccountFinanceStore.instance.simulateWithdraw(
+
+    setState(() => _withdrawing = true);
+    final error = await AccountFinanceStore.instance.withdrawLive(
+      escrowRepository: AppScope.of(context).escrowRepository,
       amount: parsedAmount,
       methodLabel: methodLabel,
       destinationAccount: _accountCtrl.text,
     );
+    if (!mounted) return;
+    setState(() => _withdrawing = false);
 
     if (error != null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -99,15 +110,141 @@ class _WalletPageState extends State<WalletPage> {
       return;
     }
 
+    final destText = _accountCtrl.text.trim();
     _amountCtrl.clear();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          'Simulasi penarikan ${formatRupiah(parsedAmount)} ke $methodLabel (${_accountCtrl.text.trim()}) dicatat.',
+          'Penarikan ${formatRupiah(parsedAmount)} ke $methodLabel ($destText) berhasil dicatat.',
         ),
         backgroundColor: Colors.green.shade700,
       ),
     );
+  }
+
+  Future<void> _openTopupSheet() async {
+    var selectedNominal = 50000;
+    final picked = await showModalBottomSheet<int>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) => Padding(
+          padding: EdgeInsets.fromLTRB(
+            20,
+            18,
+            20,
+            MediaQuery.viewInsetsOf(ctx).bottom + 24,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 14,
+            children: [
+              const Text(
+                'Top Up Saldo via Midtrans Sandbox',
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+              ),
+              const Text(
+                'Pilih nominal top up uji coba. Anda akan diarahkan ke halaman Midtrans Snap Sandbox (QRIS / Virtual Account / GoPay).',
+                style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
+              ),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final preset in [25000, 50000, 100000, 250000])
+                    ChoiceChip(
+                      label: Text(formatRupiah(preset)),
+                      selected: selectedNominal == preset,
+                      onSelected: (_) => setSheet(() => selectedNominal = preset),
+                    ),
+                ],
+              ),
+              SakuButton(
+                label: 'Lanjut ke Midtrans Sandbox (${formatRupiah(selectedNominal)})',
+                onPressed: () => Navigator.of(ctx).pop(selectedNominal),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    if (picked == null || !mounted) return;
+    setState(() => _toppingUp = true);
+    try {
+      final repo = AppScope.of(context).escrowRepository;
+      final res = await repo.createTopupMidtrans(picked);
+      if (!mounted) return;
+      setState(() => _pendingTopup = res.data);
+
+      final url = res.data.redirectUrl;
+      if (url.isNotEmpty) {
+        final uri = Uri.parse(url);
+        final opened = await launchUrl(
+          uri,
+          mode: LaunchMode.inAppBrowserView,
+        );
+        if (!opened) {
+          await launchUrl(uri, mode: LaunchMode.externalApplication);
+        }
+      } else {
+        await _checkPendingTopup();
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal membuat sesi Top Up: $e'),
+          backgroundColor: Colors.red.shade700,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _toppingUp = false);
+    }
+  }
+
+  Future<void> _checkPendingTopup() async {
+    final pending = _pendingTopup;
+    if (pending == null || _toppingUp) return;
+    setState(() => _toppingUp = true);
+    try {
+      final repo = AppScope.of(context).escrowRepository;
+      final res = await repo.confirmTopupMidtrans(pending.midtransOrderId);
+      if (!mounted) return;
+      if (res.data.paid) {
+        AccountFinanceStore.instance.applyWalletBalance(res.data.saldoDompet);
+        await AccountFinanceStore.instance.refreshLive(escrowRepository: repo);
+        if (!mounted) return;
+        setState(() => _pendingTopup = null);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Top Up ${formatRupiah(pending.nominal)} berhasil masuk ke Dompet!',
+            ),
+            backgroundColor: Colors.green.shade700,
+          ),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(res.data.message)),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal mengecek status Top Up: $e'),
+          backgroundColor: Colors.red.shade700,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _toppingUp = false);
+    }
   }
 
   @override
@@ -136,6 +273,71 @@ class _WalletPageState extends State<WalletPage> {
               escrowHeld: escrowHeld,
               activeOrders: activeOrders,
             ),
+            Row(
+              children: [
+                Expanded(
+                  child: SakuButton(
+                    key: const Key('wallet-topup-midtrans'),
+                    label: _toppingUp
+                        ? 'Memproses Midtrans...'
+                        : 'Top Up via Midtrans Sandbox',
+                    variant: SakuButtonVariant.outline,
+                    onPressed: _toppingUp ? null : _openTopupSheet,
+                  ),
+                ),
+              ],
+            ),
+            if (_pendingTopup != null)
+              SakuCard(
+                radius: 18,
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 10,
+                  children: [
+                    Text(
+                      'Menunggu Konfirmasi Top Up ${formatRupiah(_pendingTopup!.nominal)}',
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const Text(
+                      'Selesaikan pembayaran di Midtrans Snap Sandbox, lalu tekan Cek Status untuk menambah saldo dompet.',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: SakuButton(
+                            label: 'Buka Midtrans Lagi',
+                            variant: SakuButtonVariant.outline,
+                            onPressed: () async {
+                              final url = _pendingTopup?.redirectUrl ?? '';
+                              if (url.isNotEmpty) {
+                                await launchUrl(
+                                  Uri.parse(url),
+                                  mode: LaunchMode.inAppBrowserView,
+                                );
+                              }
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: SakuButton(
+                            label: _toppingUp ? 'Mengecek...' : 'Cek Status',
+                            onPressed: _toppingUp ? null : _checkPendingTopup,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
             ClipRRect(
               borderRadius: BorderRadius.circular(18),
               child: BackdropFilter(
@@ -160,7 +362,7 @@ class _WalletPageState extends State<WalletPage> {
                       SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          'Simulasi Dompet MVP: mutasi & penarikan tercatat secara internal untuk menguji alur keuangan transaksi.',
+                          'Saldo awal Rp 100.000 otomatis diberikan per akun untuk uji transaksi, atau isi ulang & bayar via Midtrans Sandbox.',
                           style: TextStyle(
                             fontSize: 12,
                             height: 17 / 12,
@@ -310,8 +512,11 @@ class _WalletPageState extends State<WalletPage> {
                   ),
                   SakuButton(
                     key: const Key('wallet-withdraw'),
-                    label: 'Tarik Saldo ke Rekening / E-Wallet',
-                    onPressed: () => _submitWithdraw(available),
+                    label: _withdrawing
+                        ? 'Memproses Penarikan...'
+                        : 'Tarik Saldo ke Rekening / E-Wallet',
+                    onPressed:
+                        _withdrawing ? null : () => _submitWithdraw(available),
                   ),
                 ],
               ),

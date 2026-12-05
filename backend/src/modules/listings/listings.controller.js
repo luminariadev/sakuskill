@@ -17,7 +17,10 @@ class ListingsController {
 
   async listDiscovery(req, res, next) {
     try {
-      const { items, meta } = await listingsService.searchDiscovery(req.validated.query);
+      const { items, meta } = await listingsService.searchDiscovery(
+        req.validated.query,
+        req.user || null
+      );
       const message =
         items.length === 0
           ? 'Tidak ada listing jasa aktif yang memenuhi kriteria pencarian.'

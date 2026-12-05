@@ -152,6 +152,7 @@ class ListingsRepository {
     maxHarga,
     minRating,
     penyediaId,
+    excludePenyediaId,
     sortBy,
     limit,
     offset,
@@ -212,6 +213,11 @@ class ListingsRepository {
       const pPenyedia = nextPlaceholder();
       whereClauses.push(`sl.penyedia_id = ${pPenyedia}`);
     } else {
+      if (excludePenyediaId) {
+        params.push(excludePenyediaId);
+        const pExcl = nextPlaceholder();
+        whereClauses.push(`sl.penyedia_id <> ${pExcl}`);
+      }
       // Sembunyikan jasa yang sudah disepakati, sedang dikerjakan, atau selesai;
       // jika pesanan/barter dibatalkan atau ditolak, card muncul kembali otomatis.
       whereClauses.push(`

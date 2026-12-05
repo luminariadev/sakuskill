@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/config/app_config.dart';
 import '../../../../core/navigation/app_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimens.dart';
@@ -9,6 +10,7 @@ import '../../../../core/widgets/initials_avatar.dart';
 import '../../../../core/widgets/saku_buttons.dart';
 import '../../../../core/widgets/saku_screen.dart';
 import '../../../../core/widgets/saku_surfaces.dart';
+import '../../../auth/data/auth_session.dart';
 import '../../domain/entities/service_listing.dart';
 import '../widgets/campus_map_widgets.dart';
 import '../widgets/discovery_filters.dart';
@@ -358,6 +360,24 @@ class _ActionBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final myId = AppConfig.useMockData
+        ? null
+        : AuthSession.instance.userId?.trim().toLowerCase();
+    final isOwnListing = myId != null &&
+        myId.isNotEmpty &&
+        listing.providerId.trim().toLowerCase() == myId;
+
+    if (isOwnListing) {
+      return StickyActionBar(
+        child: SakuButton(
+          label: 'Layanan Milik Anda · Kelola di Jasa Saya',
+          variant: SakuButtonVariant.outline,
+          onPressed: () =>
+              Navigator.of(context).pushReplacementNamed(AppRoutes.myServices),
+        ),
+      );
+    }
+
     void go(String route) =>
         Navigator.of(context).pushNamed(route, arguments: listing);
     final price = listing.price;

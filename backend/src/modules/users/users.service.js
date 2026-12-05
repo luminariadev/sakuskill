@@ -6,7 +6,7 @@ class UsersService {
     const formatted = {
       user_id: profile.user_id,
       nama: profile.nama,
-      ...(includeEmail ? { email: profile.email } : {}),
+      ...(includeEmail ? { email: profile.email, saldo_dompet: profile.saldo_dompet ?? 100000 } : {}),
       peran: profile.peran,
       status_verifikasi: profile.status_verifikasi,
       deskripsi_profil: profile.deskripsi_profil,

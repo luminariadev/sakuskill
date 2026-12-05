@@ -24,6 +24,7 @@ abstract final class ServiceListingModel {
       price: _toDouble(json['harga']),
       offerType: OfferType.fromApi(json['tipe_penawaran'] as String?),
       providerName: (json['nama_penyedia'] ?? 'Penyedia').toString(),
+      providerId: (json['penyedia_id'] ?? '').toString(),
       providerMajor: json['prodi'] as String?,
       skillName: (json['nama_keterampilan'] ?? '').toString(),
       category: (json['kategori'] ?? '').toString(),

@@ -120,6 +120,12 @@ class _ActivityPageState extends State<ActivityPage> {
         status == 'disepakati';
 
     if (isPrePayment) {
+      if (order.bolehLanjutInProgress) {
+        Navigator.of(context)
+            .pushNamed(AppRoutes.tracking, arguments: order)
+            .then((_) => _loadOrders());
+        return;
+      }
       if (!asProvider && (status == 'accepted' || status == 'disepakati')) {
         Navigator.of(context)
             .pushNamed(AppRoutes.payment, arguments: order)
@@ -355,8 +361,13 @@ class _ActivityPageState extends State<ActivityPage> {
       return asProvider ? 'Tinjau & Terima Pesanan' : 'Lihat Status Pengajuan';
     }
     if (s == 'accepted' || s == 'disepakati') {
+      if (order.bolehLanjutInProgress) {
+        return asProvider
+            ? 'Sudah Dibayar · Mulai Kerjakan'
+            : 'Sudah Dibayar · Pantau Progres';
+      }
       return asProvider
-          ? 'Lihat Detail (Menunggu Bayar)'
+          ? 'Menunggu Pembayaran Pelanggan'
           : 'Bayar Sekarang (Escrow)';
     }
     if (s == 'cancelled' || s == 'rejected') {

@@ -28,8 +28,11 @@ router.get('/me', authenticate, (req, res, next) =>
 );
 
 // 3. Discovery & Hyperlocal Search (FR-25 s.d. FR-32)
-router.get('/', validateRequest(discoveryQuerySchema), (req, res, next) =>
-  listingsController.listDiscovery(req, res, next)
+router.get(
+  '/',
+  optionalAuthenticate,
+  validateRequest(discoveryQuerySchema),
+  (req, res, next) => listingsController.listDiscovery(req, res, next)
 );
 
 // 4. Detail Gig (FR-22)

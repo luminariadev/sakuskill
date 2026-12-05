@@ -17,12 +17,16 @@ class DiscoveryException implements Exception {
 
 /// Sumber data REST: `GET {base}/listings?lat&lng&radius_m`.
 class DiscoveryRemoteDataSource {
-  DiscoveryRemoteDataSource({http.Client? client, String? baseUrl})
-      : _client = client ?? http.Client(),
+  DiscoveryRemoteDataSource({
+    http.Client? client,
+    String? baseUrl,
+    this.tokenProvider,
+  })  : _client = client ?? http.Client(),
         _baseUrl = baseUrl ?? AppConfig.apiBaseUrl;
 
   final http.Client _client;
   final String _baseUrl;
+  final String? Function()? tokenProvider;
 
   Future<List<ServiceListing>> fetchNearby(DiscoveryFilter filter) async {
     // Filter tipe barter, kata kunci & kategori dikerjakan di klien karena
@@ -34,8 +38,14 @@ class DiscoveryRemoteDataSource {
       'radius_m': filter.radiusMeters.toString(),
     });
 
+    final token = tokenProvider?.call();
+    final headers = <String, String>{
+      'Accept': 'application/json',
+      if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
+    };
+
     final response = await _client
-        .get(uri, headers: const {'Accept': 'application/json'})
+        .get(uri, headers: headers)
         .timeout(AppConfig.networkTimeout);
 
     if (response.statusCode != 200) {

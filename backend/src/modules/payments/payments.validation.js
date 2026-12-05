@@ -92,10 +92,38 @@ const simulateActionSchema = z.object({
     .default({}),
 });
 
+const walletWithdrawSchema = z.object({
+  body: z.object({
+    nominal: z.coerce.number().int().min(1000, 'Nominal penarikan minimal Rp 1.000.'),
+    method_label: z.string().trim().min(2).max(80),
+    destination_account: z.string().trim().min(4, 'Nomor rekening / e-wallet minimal 4 digit.').max(60),
+  }),
+});
+
+const walletTopupSnapSchema = z.object({
+  body: z.object({
+    nominal: z.coerce
+      .number()
+      .int()
+      .min(10000, 'Nominal Top Up minimal Rp 10.000.')
+      .max(10000000, 'Nominal Top Up maksimal Rp 10.000.000.'),
+  }),
+});
+
+const walletTopupConfirmSchema = z.object({
+  body: z.object({
+    midtrans_order_id: z.string().trim().min(6).max(120),
+    nominal: z.coerce.number().int().min(10000).max(10000000).optional(),
+  }),
+});
+
 module.exports = {
   rejectClientStatusOverride,
   requireSimulationEnv,
   createPaymentSchema,
   orderIdParamSchema,
   simulateActionSchema,
+  walletWithdrawSchema,
+  walletTopupSnapSchema,
+  walletTopupConfirmSchema,
 };

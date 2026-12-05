@@ -3,7 +3,7 @@ const db = require('../../config/database');
 class AuthRepository {
   async findByEmail(email) {
     const sql = `
-      SELECT user_id, nama, email, kata_sandi_hash, peran, status_verifikasi, deskripsi_profil, foto_profil, dibuat_pada
+      SELECT user_id, nama, email, kata_sandi_hash, peran, status_verifikasi, deskripsi_profil, foto_profil, saldo_dompet, dibuat_pada
       FROM users
       WHERE LOWER(email) = LOWER($1)
       LIMIT 1;
@@ -14,9 +14,9 @@ class AuthRepository {
 
   async createUser({ nama, email, kataSandiHash, peran, deskripsiProfil }) {
     const sql = `
-      INSERT INTO users (nama, email, kata_sandi_hash, peran, deskripsi_profil)
-      VALUES ($1, $2, $3, $4, $5)
-      RETURNING user_id, nama, email, peran, status_verifikasi, deskripsi_profil, foto_profil, dibuat_pada;
+      INSERT INTO users (nama, email, kata_sandi_hash, peran, deskripsi_profil, saldo_dompet)
+      VALUES ($1, $2, $3, $4, $5, 100000.00)
+      RETURNING user_id, nama, email, peran, status_verifikasi, deskripsi_profil, foto_profil, saldo_dompet, dibuat_pada;
     `;
     const { rows } = await db.query(sql, [
       nama,
@@ -25,7 +25,21 @@ class AuthRepository {
       peran || 'Penyedia Jasa',
       deskripsiProfil || null,
     ]);
-    return rows[0];
+    const created = rows[0];
+    if (created) {
+      await db.query(
+        `INSERT INTO wallet_mutations (user_id, tipe, nominal, judul, catatan, referensi)
+         VALUES ($1, 'welcome_bonus', $2, 'Saldo Awal Uji Coba SakuSkill', $3, $4)
+         ON CONFLICT (referensi) DO NOTHING`,
+        [
+          created.user_id,
+          Number(created.saldo_dompet ?? 100000),
+          'Saldo uji coba Rp 100.000 otomatis untuk mencoba pemesanan & escrow.',
+          `WELCOME-${created.user_id}`,
+        ]
+      );
+    }
+    return created;
   }
 
   async revokeToken({ jti, userId, expiresAt }) {

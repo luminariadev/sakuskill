@@ -467,6 +467,99 @@ class EscrowRemoteDataSource {
     return _parseResponse(response, uri)['data'] as JsonMap;
   }
 
+  /// POST /api/v1/payments/:orderId/pay-wallet
+  Future<JsonMap> payWithWallet(String orderId) async {
+    final uri = Uri.parse('$_baseUrl/payments/$orderId/pay-wallet');
+    final response = await _client
+        .post(uri, headers: await _headers(), body: jsonEncode({}))
+        .timeout(AppConfig.networkTimeout);
+    return _parseResponse(response, uri)['data'] as JsonMap;
+  }
+
+  /// POST /api/v1/payments/:orderId/midtrans-snap
+  Future<JsonMap> createMidtransSnap(String orderId) async {
+    final uri = Uri.parse('$_baseUrl/payments/$orderId/midtrans-snap');
+    final response = await _client
+        .post(uri, headers: await _headers(), body: jsonEncode({}))
+        .timeout(AppConfig.networkTimeout);
+    return _parseResponse(response, uri)['data'] as JsonMap;
+  }
+
+  /// POST /api/v1/payments/:orderId/midtrans-check
+  Future<JsonMap> checkMidtransStatus(String orderId) async {
+    final uri = Uri.parse('$_baseUrl/payments/$orderId/midtrans-check');
+    final response = await _client
+        .post(uri, headers: await _headers(), body: jsonEncode({}))
+        .timeout(AppConfig.networkTimeout);
+    final body = _parseResponse(response, uri);
+    final data = (body['data'] as JsonMap?) ?? <String, dynamic>{};
+    return {
+      ...data,
+      if (body['message'] != null) 'server_message': body['message'],
+    };
+  }
+
+  /// GET /api/v1/payments/wallet
+  Future<JsonMap> fetchWalletSummary() async {
+    final uri = Uri.parse('$_baseUrl/payments/wallet');
+    final response = await _client
+        .get(uri, headers: await _headers())
+        .timeout(AppConfig.networkTimeout);
+    return _parseResponse(response, uri)['data'] as JsonMap;
+  }
+
+  /// POST /api/v1/payments/wallet/withdraw
+  Future<JsonMap> withdrawWallet({
+    required int nominal,
+    required String methodLabel,
+    required String destinationAccount,
+  }) async {
+    final uri = Uri.parse('$_baseUrl/payments/wallet/withdraw');
+    final response = await _client
+        .post(
+          uri,
+          headers: await _headers(),
+          body: jsonEncode({
+            'nominal': nominal,
+            'method_label': methodLabel,
+            'destination_account': destinationAccount,
+          }),
+        )
+        .timeout(AppConfig.networkTimeout);
+    return _parseResponse(response, uri)['data'] as JsonMap;
+  }
+
+  /// POST /api/v1/payments/wallet/topup-midtrans
+  Future<JsonMap> createTopupMidtrans(int nominal) async {
+    final uri = Uri.parse('$_baseUrl/payments/wallet/topup-midtrans');
+    final response = await _client
+        .post(
+          uri,
+          headers: await _headers(),
+          body: jsonEncode({'nominal': nominal}),
+        )
+        .timeout(AppConfig.networkTimeout);
+    return _parseResponse(response, uri)['data'] as JsonMap;
+  }
+
+  /// POST /api/v1/payments/wallet/topup-confirm
+  Future<JsonMap> confirmTopupMidtrans(String midtransOrderId) async {
+    final uri = Uri.parse('$_baseUrl/payments/wallet/topup-confirm');
+    final response = await _client
+        .post(
+          uri,
+          headers: await _headers(),
+          body: jsonEncode({'midtrans_order_id': midtransOrderId}),
+        )
+        .timeout(AppConfig.networkTimeout);
+    final body = _parseResponse(response, uri);
+    final data = (body['data'] as JsonMap?) ?? <String, dynamic>{};
+    return {
+      ...data,
+      if (body['message'] != null) 'server_message': body['message'],
+    };
+  }
+
   /// GET /api/v1/orders/:id/messages
   Future<List<JsonMap>> fetchOrderMessages(String orderId) async {
     final uri = Uri.parse('$_baseUrl/orders/$orderId/messages');

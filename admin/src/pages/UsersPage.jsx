@@ -161,9 +161,12 @@ export function UsersPage({ users = [], onVerifyUser, onSanctionUser }) {
                     <td className="py-3.5 px-3 whitespace-nowrap">
                       <div className="flex items-center gap-2.5 tabular-nums">
                         <div>
-                          <span className="text-[10px] text-[#64748B] block">Transaksi / Jasa</span>
+                          <span className="text-[10px] text-[#64748B] block">Transaksi / Saldo</span>
                           <p className="font-bold text-[#0F172A]">
                             {user.jumlah_transaksi ?? 0} trx · {user.jumlah_layanan ?? 0} gig
+                          </p>
+                          <p className="text-[11px] font-semibold text-[#059669]">
+                            Saldo Rp {Number(user.saldo_dompet ?? 100000).toLocaleString('id-ID')}
                           </p>
                         </div>
                         {Number(user.rating) > 0 && (

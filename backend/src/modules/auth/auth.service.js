@@ -16,6 +16,7 @@ class AuthService {
       deskripsi_profil: user.deskripsi_profil,
       foto_profil: user.foto_profil || null,
       foto_url: user.foto_profil || null,
+      saldo_dompet: Number(user.saldo_dompet ?? 100000),
       dibuat_pada: user.dibuat_pada,
       capabilities: {
         can_buy_services: true,

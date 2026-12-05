@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 
 import '../../features/auth/data/auth_session.dart';
 import '../../features/escrow/data/models/escrow_order_model.dart';
+import '../../features/escrow/data/models/escrow_payment_model.dart';
 import '../../features/escrow/domain/repositories/escrow_repository.dart';
 import '../config/app_config.dart';
 import '../demo/demo_data.dart';
@@ -52,14 +53,24 @@ class AccountFinanceStore extends ChangeNotifier {
 
   final List<WalletMutation> _withdrawals = [];
   List<WalletMutation> _orderMutations = const [];
+  int? _serverWalletBalance;
+  List<WalletMutation>? _serverMutations;
 
   bool get _useMock => _useMockOverride ?? AppConfig.useMockData;
 
-  /// Saldo pendapatan yang siap ditarik (dalam mode live = hasil pesanan selesai
-  /// penyedia dikurangi penarikan simulasi; akun baru mulai Rp 0).
+  /// Saldo dompet SakuSkill yang siap dipakai transaksi/ditarik.
+  /// - Mode mock awal: Rp 250.000
+  /// - Mode live setelah sinkronisasi: `saldo_dompet` dari PostgreSQL (saldo awal Rp 100.000/akun)
+  /// - Mode `forTest(useMock: false)` sebelum sync: Rp 0
   int get availableBalance {
-    final base = (_useMock && !_syncedOnce) ? 250000 : _earnedBalance;
-    final net = base - _withdrawnTotal;
+    if (_useMock && !_syncedOnce) {
+      final net = 250000 - _withdrawnTotal;
+      return net > 0 ? net : 0;
+    }
+    if (_serverWalletBalance != null) {
+      return _serverWalletBalance! > 0 ? _serverWalletBalance! : 0;
+    }
+    final net = _earnedBalance - _withdrawnTotal;
     return net > 0 ? net : 0;
   }
 
@@ -92,6 +103,9 @@ class AccountFinanceStore extends ChangeNotifier {
         ),
       ]);
     }
+    if (_serverMutations != null && _serverMutations!.isNotEmpty) {
+      return List.unmodifiable(_serverMutations!);
+    }
     return List.unmodifiable([..._withdrawals, ..._orderMutations]);
   }
 
@@ -105,6 +119,8 @@ class AccountFinanceStore extends ChangeNotifier {
       _activeUserId = userId;
       _withdrawnTotal = 0;
       _withdrawals.clear();
+      _serverWalletBalance = null;
+      _serverMutations = null;
     }
 
     _syncedOnce = true;
@@ -181,11 +197,13 @@ class AccountFinanceStore extends ChangeNotifier {
         escrowRepository.fetchMyOrders(peran: 'pelanggan'),
         escrowRepository.fetchMyOrders(peran: 'penyedia'),
         _fetchMyListingsCount(token),
+        escrowRepository.fetchWalletSummary(),
       ]);
 
       final custRes = results[0] as EscrowActionResult<List<EscrowOrderModel>>;
       final provRes = results[1] as EscrowActionResult<List<EscrowOrderModel>>;
       final serviceCount = results[2] as int?;
+      final walletRes = results[3] as EscrowActionResult<WalletSummaryModel>;
 
       if (serviceCount != null) {
         _myServiceCount = serviceCount;
@@ -198,11 +216,78 @@ class AccountFinanceStore extends ChangeNotifier {
           userId: AuthSession.instance.userId,
         );
       }
+
+      if (!walletRes.isFallback) {
+        _serverWalletBalance = walletRes.data.saldoDompet;
+        _serverMutations = walletRes.data.mutations
+            .map(
+              (m) => WalletMutation(
+                title: m.judul,
+                amountLabel:
+                    '${m.isCredit ? '+' : '-'}${formatRupiah(m.nominal.abs())}',
+                note: m.catatan.isNotEmpty ? m.catatan : m.referensi,
+                incoming: m.isCredit,
+              ),
+            )
+            .toList(growable: false);
+      }
     } catch (_) {
       // Pertahankan state terakhir jika jaringan gagal
     } finally {
       _refreshing = false;
       notifyListeners();
+    }
+  }
+
+  /// Memperbarui saldo dompet secara langsung dari respons transaksi backend.
+  void applyWalletBalance(int? saldo) {
+    if (saldo == null || _useMock) return;
+    _serverWalletBalance = saldo;
+    _syncedOnce = true;
+    notifyListeners();
+  }
+
+  /// Penarikan saldo terhubung backend PostgreSQL (fallback ke mock saat offline).
+  Future<String?> withdrawLive({
+    required EscrowRepository escrowRepository,
+    required int amount,
+    required String methodLabel,
+    required String destinationAccount,
+  }) async {
+    if (_useMock) {
+      return simulateWithdraw(
+        amount: amount,
+        methodLabel: methodLabel,
+        destinationAccount: destinationAccount,
+      );
+    }
+
+    final trimmedDest = destinationAccount.trim();
+    if (trimmedDest.length < 4) {
+      return 'Masukkan nomor rekening / e-wallet minimal 4 digit.';
+    }
+    if (amount < 1000) {
+      return 'Minimal penarikan saldo adalah Rp 1.000.';
+    }
+    if (amount > availableBalance) {
+      return 'Saldo tidak mencukupi (tersedia ${formatRupiah(availableBalance)}).';
+    }
+
+    try {
+      final res = await escrowRepository.withdrawWallet(
+        nominal: amount,
+        methodLabel: methodLabel,
+        destinationAccount: trimmedDest,
+      );
+      if (res.isFallback) {
+        return 'Gagal terhubung ke server untuk memproses penarikan.';
+      }
+      _serverWalletBalance = res.data;
+      notifyListeners();
+      await refreshLive(escrowRepository: escrowRepository);
+      return null;
+    } catch (e) {
+      return e.toString().replaceFirst('EscrowException: ', '');
     }
   }
 
@@ -274,6 +359,8 @@ class AccountFinanceStore extends ChangeNotifier {
     _refreshing = false;
     _withdrawals.clear();
     _orderMutations = const [];
+    _serverWalletBalance = null;
+    _serverMutations = null;
     notifyListeners();
   }
 }

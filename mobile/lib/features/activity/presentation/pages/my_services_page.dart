@@ -16,6 +16,7 @@ import '../../../../core/widgets/saku_form.dart';
 import '../../../../core/widgets/saku_screen.dart';
 import '../../../../core/widgets/saku_surfaces.dart';
 import '../../../auth/data/auth_session.dart';
+import '../../../discovery/presentation/controllers/discovery_controller.dart';
 import '../../../discovery/presentation/widgets/discovery_filters.dart';
 
 class _ServiceItem {
@@ -196,6 +197,7 @@ class _MyServicesPageState extends State<MyServicesPage> {
         } catch (_) {}
       }
     }
+    DiscoveryController.notifyCatalogChanged();
   }
 
   Future<void> _openServiceFormSheet({_ServiceItem? existing}) async {
@@ -515,6 +517,7 @@ class _MyServicesPageState extends State<MyServicesPage> {
 
     if (saved == true) {
       await _loadServices();
+      DiscoveryController.notifyCatalogChanged();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(

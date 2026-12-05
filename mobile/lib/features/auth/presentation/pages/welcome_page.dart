@@ -6,22 +6,126 @@ import '../../../../core/navigation/app_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimens.dart';
 import '../../../../core/widgets/saku_buttons.dart';
-import '../../../../core/widgets/saku_icon.dart';
 import '../widgets/onboarding_illustration.dart';
 
 /// Warna latar belakang yang disampling persis dari tepi aset `welcome_clay_hero.png`
 /// agar ilustrasi 3D clay menyatu tanpa garis batas kotak.
 const Color _kWelcomeCanvas = Color(0xFFDFEEEB);
 
-/// Figma "1 · Awalan SakuSkill" — header gelombang mint/emerald berlapis ala
-/// tema claymorphism & glassmorphism, ikon terpusat di atas, ilustrasi clay
-/// menyatu dengan background tanpa animasi mengambang, dan dock tombol Masuk/Daftar.
+/// Figma "1 · Awalan SakuSkill" — header gelombang emerald dengan banner tulisan
+/// merek terpadu (tanpa ikon mengambang), ilustrasi clay stabil tanpa scroll
+/// melayang, serta dock tombol Masuk/Daftar.
 class WelcomePage extends StatelessWidget {
   const WelcomePage({super.key});
 
   @override
   Widget build(BuildContext context) {
     final topInset = MediaQuery.paddingOf(context).top;
+
+    Widget buildBrandBanner() => Padding(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 4),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'sakuskill.',
+                style: TextStyle(
+                  fontSize: 32,
+                  height: 36 / 32,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.9,
+                  color: Colors.white,
+                  shadows: [
+                    Shadow(
+                      color: Color(0x38004D36),
+                      offset: Offset(0, 2),
+                      blurRadius: 8,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(999),
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.22),
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.45),
+                        width: 1,
+                      ),
+                    ),
+                    child: const Text(
+                      'Marketplace Jasa & Smart Barter Mahasiswa',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.1,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+
+    Widget buildActionDock() => Padding(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(28),
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      Color(0xE6FFFFFF),
+                      Color(0xCCF3FBF8),
+                    ],
+                  ),
+                  borderRadius: BorderRadius.circular(28),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.92),
+                    width: 1.5,
+                  ),
+                  boxShadow: AppShadows.floatingDock,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 12,
+                  children: [
+                    SakuButton(
+                      key: const Key('welcome-login'),
+                      label: 'Masuk ke Akun Anda',
+                      onPressed: () =>
+                          Navigator.of(context).pushNamed(AppRoutes.login),
+                    ),
+                    SakuButton(
+                      key: const Key('welcome-register'),
+                      label: 'Daftar Akun Baru',
+                      variant: SakuButtonVariant.outline,
+                      onPressed: () =>
+                          Navigator.of(context).pushNamed(AppRoutes.register),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
 
     return Scaffold(
       backgroundColor: _kWelcomeCanvas,
@@ -32,7 +136,7 @@ class WelcomePage extends StatelessWidget {
             left: 0,
             right: 0,
             child: SizedBox(
-              height: topInset + 188,
+              height: topInset + 168,
               width: double.infinity,
               child: const CustomPaint(
                 painter: _WelcomeWavePainter(),
@@ -42,103 +146,46 @@ class WelcomePage extends StatelessWidget {
           SafeArea(
             child: LayoutBuilder(
               builder: (context, constraints) {
-                return SingleChildScrollView(
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                final isCompactHeight = constraints.maxHeight < 580;
+                if (isCompactHeight) {
+                  return SingleChildScrollView(
+                    physics: const ClampingScrollPhysics(),
                     child: Column(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Padding(
-                          padding: const EdgeInsets.only(top: 18),
-                          child: Center(
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(24),
-                              child: BackdropFilter(
-                                filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-                                child: Container(
-                                  padding: const EdgeInsets.all(10),
-                                  decoration: BoxDecoration(
-                                    gradient: const LinearGradient(
-                                      begin: Alignment.topCenter,
-                                      end: Alignment.bottomCenter,
-                                      colors: [
-                                        Color(0xF5FFFFFF),
-                                        Color(0xE8EAF7F2),
-                                      ],
-                                    ),
-                                    borderRadius: BorderRadius.circular(24),
-                                    border: Border.all(
-                                      color: Colors.white.withValues(alpha: 0.95),
-                                      width: 1.6,
-                                    ),
-                                    boxShadow: AppShadows.clayElevated,
-                                  ),
-                                  child: const SakuEmblem(size: 62),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
+                        buildBrandBanner(),
                         const Padding(
                           padding: EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 10,
+                            horizontal: 10,
+                            vertical: 8,
                           ),
                           child: OnboardingIllustration(
                             backgroundColor: _kWelcomeCanvas,
                           ),
                         ),
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(20, 4, 20, 22),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(28),
-                            child: BackdropFilter(
-                              filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-                              child: Container(
-                                width: double.infinity,
-                                padding: const EdgeInsets.all(16),
-                                decoration: BoxDecoration(
-                                  gradient: const LinearGradient(
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
-                                    colors: [
-                                      Color(0xE6FFFFFF),
-                                      Color(0xCCF3FBF8),
-                                    ],
-                                  ),
-                                  borderRadius: BorderRadius.circular(28),
-                                  border: Border.all(
-                                    color: Colors.white.withValues(alpha: 0.92),
-                                    width: 1.5,
-                                  ),
-                                  boxShadow: AppShadows.floatingDock,
-                                ),
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  spacing: 12,
-                                  children: [
-                                    SakuButton(
-                                      key: const Key('welcome-login'),
-                                      label: 'Masuk ke Akun Anda',
-                                      onPressed: () => Navigator.of(context)
-                                          .pushNamed(AppRoutes.login),
-                                    ),
-                                    SakuButton(
-                                      key: const Key('welcome-register'),
-                                      label: 'Daftar Akun Baru',
-                                      variant: SakuButtonVariant.outline,
-                                      onPressed: () => Navigator.of(context)
-                                          .pushNamed(AppRoutes.register),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
+                        buildActionDock(),
                       ],
                     ),
-                  ),
+                  );
+                }
+
+                return Column(
+                  children: [
+                    buildBrandBanner(),
+                    const Expanded(
+                      child: Center(
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 6,
+                          ),
+                          child: OnboardingIllustration(
+                            backgroundColor: _kWelcomeCanvas,
+                          ),
+                        ),
+                      ),
+                    ),
+                    buildActionDock(),
+                  ],
                 );
               },
             ),
@@ -157,7 +204,6 @@ class _WelcomeWavePainter extends CustomPainter {
     final w = size.width;
     final h = size.height;
 
-    // Gelombang belakang lembut (efek kedalaman glassmorphic)
     final backPath = Path()
       ..moveTo(0, 0)
       ..lineTo(w, 0)
@@ -183,7 +229,6 @@ class _WelcomeWavePainter extends CustomPainter {
       ).createShader(Rect.fromLTWH(0, 0, w, h));
     canvas.drawPath(backPath, backPaint);
 
-    // Gelombang utama emerald -> mint menyambung halus ke kanvas bawah
     final frontPath = Path()
       ..moveTo(0, 0)
       ..lineTo(w, 0)

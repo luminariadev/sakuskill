@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/config/app_config.dart';
 import '../../../../core/demo/demo_data.dart';
@@ -16,6 +19,7 @@ import '../../../../core/widgets/saku_transaction.dart';
 import '../../../auth/data/auth_session.dart';
 import '../../data/datasources/escrow_remote_data_source.dart';
 import '../../data/models/escrow_order_model.dart';
+import '../../data/models/escrow_payment_model.dart';
 
 /// Figma "14 · Pembayaran escrow" (simulasi — tidak ada uang sungguhan).
 class EscrowPaymentPage extends StatefulWidget {
@@ -28,13 +32,206 @@ class EscrowPaymentPage extends StatefulWidget {
 }
 
 class _EscrowPaymentPageState extends State<EscrowPaymentPage> {
-  int _method = 0;
+  int _method = 0; // 0 = Saldo Dompet SakuSkill · 1 = Midtrans Sandbox Snap
   bool _processing = false;
+  bool _walletSynced = false;
+  bool _showDemoSim = false;
+  EscrowPaymentModel? _pendingMidtrans;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_walletSynced && !AppConfig.useMockData) {
+      _walletSynced = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        unawaited(
+          AccountFinanceStore.instance.refreshLive(
+            escrowRepository: AppScope.of(context).escrowRepository,
+          ),
+        );
+      });
+    }
+  }
 
   EscrowOrderModel? _resolveOrder(BuildContext context) {
     if (widget.order != null) return widget.order;
     final args = ModalRoute.of(context)?.settings.arguments;
     return args is EscrowOrderModel ? args : null;
+  }
+
+  Future<void> _openSnapUrl(String url) async {
+    if (url.isEmpty) return;
+    final uri = Uri.parse(url);
+    final opened = await launchUrl(uri, mode: LaunchMode.inAppBrowserView);
+    if (!opened) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
+  }
+
+  Future<void> _handlePrimaryPay(EscrowOrderModel? currentOrder) async {
+    if (_processing) return;
+    if (AppConfig.useMockData) {
+      await _processPaymentSimulation(currentOrder, isSuccess: true);
+      return;
+    }
+    if (_method == 0) {
+      await _payWithWallet(currentOrder);
+    } else if (_pendingMidtrans != null) {
+      await _checkMidtransPayment(currentOrder);
+    } else {
+      await _startMidtransSnap(currentOrder);
+    }
+  }
+
+  Future<void> _payWithWallet(EscrowOrderModel? currentOrder) async {
+    if (_processing || currentOrder == null) return;
+    setState(() => _processing = true);
+    SakuMotion.tick();
+    final repo = AppScope.of(context).escrowRepository;
+
+    try {
+      final payRes = await repo.payWithWallet(currentOrder.orderId);
+      AccountFinanceStore.instance.applyWalletBalance(
+        payRes.data.saldoDompetTerbaru?.round(),
+      );
+      final detailResult = await repo.fetchOrderDetail(currentOrder.orderId);
+      final updatedOrder = detailResult.isFallback
+          ? currentOrder.copyWith(
+              paymentStatusKode: payRes.data.statusKode,
+              bolehLanjutInProgress: true,
+              statusEscrow: 'Dana Ditahan (Saldo Dompet)',
+            )
+          : detailResult.data;
+
+      unawaited(AccountFinanceStore.instance.refreshLive(escrowRepository: repo));
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Pembayaran via Saldo Dompet berhasil (${payRes.data.referensiSimulasi})! Dana ditahan aman di Escrow.',
+          ),
+          backgroundColor: Colors.green.shade700,
+        ),
+      );
+      Navigator.of(context).pushReplacementNamed(
+        AppRoutes.tracking,
+        arguments: updatedOrder,
+      );
+    } on EscrowException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.message),
+          backgroundColor: Colors.red.shade700,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal memproses pembayaran dompet: $e'),
+          backgroundColor: Colors.red.shade700,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _processing = false);
+    }
+  }
+
+  Future<void> _startMidtransSnap(EscrowOrderModel? currentOrder) async {
+    if (_processing || currentOrder == null) return;
+    setState(() => _processing = true);
+    SakuMotion.tick();
+    final repo = AppScope.of(context).escrowRepository;
+
+    try {
+      final snapRes = await repo.createMidtransSnap(currentOrder.orderId);
+      if (!mounted) return;
+      setState(() => _pendingMidtrans = snapRes.data);
+
+      final url = snapRes.data.midtransRedirectUrl ?? '';
+      if (url.isNotEmpty) {
+        await _openSnapUrl(url);
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Sesi Midtrans dibuat, silakan cek status pembayaran.'),
+          ),
+        );
+      }
+    } on EscrowException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.message),
+          backgroundColor: Colors.red.shade700,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal membuka Midtrans Sandbox: $e'),
+          backgroundColor: Colors.red.shade700,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _processing = false);
+    }
+  }
+
+  Future<void> _checkMidtransPayment(EscrowOrderModel? currentOrder) async {
+    if (_processing || currentOrder == null) return;
+    setState(() => _processing = true);
+    SakuMotion.tick();
+    final repo = AppScope.of(context).escrowRepository;
+
+    try {
+      final checkRes = await repo.checkMidtransStatus(currentOrder.orderId);
+      if (!mounted) return;
+      if (checkRes.data.paid) {
+        final detailResult = await repo.fetchOrderDetail(currentOrder.orderId);
+        final updatedOrder = detailResult.isFallback
+            ? currentOrder.copyWith(
+                paymentStatusKode: 'success',
+                bolehLanjutInProgress: true,
+                statusEscrow: 'Dana Ditahan (Midtrans)',
+              )
+            : detailResult.data;
+        unawaited(
+          AccountFinanceStore.instance.refreshLive(escrowRepository: repo),
+        );
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: const Text(
+              'Pembayaran Midtrans Sandbox terkonfirmasi! Penyedia kini bisa mulai mengerjakan.',
+            ),
+            backgroundColor: Colors.green.shade700,
+          ),
+        );
+        Navigator.of(context).pushReplacementNamed(
+          AppRoutes.tracking,
+          arguments: updatedOrder,
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(checkRes.data.message)),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal memeriksa status Midtrans: $e'),
+          backgroundColor: Colors.red.shade700,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _processing = false);
+    }
   }
 
   /// Menjalankan alur resmi API v1.3:
@@ -249,7 +446,7 @@ class _EscrowPaymentPageState extends State<EscrowPaymentPage> {
           ),
         ),
         const Text(
-          'Metode Pembayaran',
+          'Pilih Metode Pembayaran',
           style: TextStyle(
             fontSize: 16,
             height: 22 / 16,
@@ -259,52 +456,119 @@ class _EscrowPaymentPageState extends State<EscrowPaymentPage> {
         ),
         ListenableBuilder(
           listenable: AccountFinanceStore.instance,
-          builder: (context, _) => SelectableOption(
-            title: 'Saldo Dompet SakuSkill',
-            subtitle:
-                'Tersedia ${formatRupiah(AccountFinanceStore.instance.availableBalance)}',
-            selected: _method == 0,
-            onTap: () => setState(() => _method = 0),
-          ),
+          builder: (context, _) {
+            final avail = AccountFinanceStore.instance.availableBalance;
+            final cukup = avail >= rawAmount;
+            return SelectableOption(
+              title: 'Saldo Dompet SakuSkill',
+              subtitle: cukup
+                  ? 'Tersedia ${formatRupiah(avail)} · Bayar instan tanpa biaya admin'
+                  : 'Saldo ${formatRupiah(avail)} (kurang ${formatRupiah(rawAmount - avail)})',
+              selected: _method == 0,
+              onTap: () => setState(() => _method = 0),
+            );
+          },
         ),
         SelectableOption(
-          title: 'Transfer Bank Otomatis',
-          subtitle: 'BCA / Mandiri / BRI',
+          title: 'Midtrans Sandbox (QRIS / VA / GoPay)',
+          subtitle: 'Buka simulator gateway Midtrans resmi (tanpa uang asli)',
           selected: _method == 1,
           onTap: () => setState(() => _method = 1),
         ),
-        SelectableOption(
-          title: 'QRIS Instan',
-          selected: _method == 2,
-          onTap: () => setState(() => _method = 2),
-        ),
+        if (_method == 1 && _pendingMidtrans != null)
+          SakuCard(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 10,
+              children: [
+                Text(
+                  'Sesi Midtrans Aktif · ${_pendingMidtrans!.midtransOrderId ?? ''}',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                const Text(
+                  'Selesaikan pembayaran di Midtrans Sandbox Simulator (mis. GoPay / QRIS / BCA VA), lalu tekan Cek Status Pembayaran.',
+                  style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: SakuButton(
+                        label: 'Buka Midtrans',
+                        variant: SakuButtonVariant.outline,
+                        onPressed: _processing
+                            ? null
+                            : () => _openSnapUrl(
+                                _pendingMidtrans!.midtransRedirectUrl ?? '',
+                              ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: SakuButton(
+                        label: 'Cek Status',
+                        onPressed: _processing
+                            ? null
+                            : () => _checkMidtransPayment(currentOrder),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
         InfoBox(
           text:
-              'DISCLAIMER MVP: Bukan uang sungguhan & bukan rekening escrow perbankan nyata. '
-              'Dana simulasi hanya diteruskan ke $providerName setelah Anda menyetujui hasil kerja.',
+              'REKENING BERSAMA (ESCROW): Dana aman ditahan sistem dan hanya dilepas '
+              'ke $providerName setelah Anda memeriksa dan menyetujui hasil pekerjaan.',
           tone: SakuTone.escrow,
           fontWeight: FontWeight.w500,
         ),
         SakuButton(
           key: const Key('payment-submit'),
           label: _processing
-              ? 'Memproses Simulasi...'
-              : 'Bayar & Kunci Dana di Escrow ($amount)',
-          onPressed: _processing
-              ? null
-              : () => _processPaymentSimulation(currentOrder, isSuccess: true),
+              ? 'Memproses Pembayaran...'
+              : (_method == 1 && _pendingMidtrans != null
+                  ? 'Saya Sudah Bayar · Cek Status Midtrans'
+                  : (_method == 1
+                      ? 'Bayar via Midtrans Sandbox ($amount)'
+                      : 'Bayar dengan Saldo Dompet ($amount)')),
+          onPressed: _processing ? null : () => _handlePrimaryPay(currentOrder),
         ),
-        OutlinedButton(
-          onPressed: _processing
-              ? null
-              : () => _processPaymentSimulation(currentOrder, isSuccess: false),
-          style: OutlinedButton.styleFrom(
-            foregroundColor: Colors.red.shade700,
-            side: BorderSide(color: Colors.red.shade300),
-            minimumSize: const Size.fromHeight(44),
+        TextButton(
+          onPressed: () => setState(() => _showDemoSim = !_showDemoSim),
+          child: Text(
+            _showDemoSim
+                ? 'Sembunyikan Opsi Demo Cepat'
+                : 'Opsi Demo Cepat (Simulasi Tanpa Gateway)',
+            style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
           ),
-          child: const Text('Uji Simulasi Pembayaran Gagal (Demo MVP)'),
         ),
+        if (_showDemoSim) ...[
+          SakuButton(
+            label: 'Simulasi Pembayaran Berhasil (Demo)',
+            variant: SakuButtonVariant.outline,
+            onPressed: _processing
+                ? null
+                : () => _processPaymentSimulation(currentOrder, isSuccess: true),
+          ),
+          OutlinedButton(
+            onPressed: _processing
+                ? null
+                : () =>
+                    _processPaymentSimulation(currentOrder, isSuccess: false),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: Colors.red.shade700,
+              side: BorderSide(color: Colors.red.shade300),
+              minimumSize: const Size.fromHeight(44),
+            ),
+            child: const Text('Uji Simulasi Pembayaran Gagal (Demo)'),
+          ),
+        ],
       ],
     );
   }

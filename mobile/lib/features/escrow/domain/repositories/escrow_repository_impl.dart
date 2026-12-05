@@ -192,6 +192,164 @@ class EscrowRepositoryImpl implements EscrowRepository {
   }
 
   @override
+  Future<EscrowActionResult<EscrowPaymentModel>> payWithWallet(String orderId) {
+    return _runWithFallback(
+      actionName: 'payWithWallet',
+      isWrite: true,
+      remoteCall: () async {
+        final data = await _remote.payWithWallet(orderId);
+        final paymentMap =
+            (data['payment'] as Map<String, dynamic>?) ?? data;
+        return EscrowPaymentModel.fromJson({
+          ...paymentMap,
+          if (data['saldo_dompet'] != null)
+            'saldo_dompet': data['saldo_dompet'],
+        });
+      },
+      fallbackCall: () => _local.getSamplePayment(orderId, true),
+    );
+  }
+
+  @override
+  Future<EscrowActionResult<EscrowPaymentModel>> createMidtransSnap(
+    String orderId,
+  ) {
+    return _runWithFallback(
+      actionName: 'createMidtransSnap',
+      isWrite: true,
+      remoteCall: () async {
+        final json = await _remote.createMidtransSnap(orderId);
+        return EscrowPaymentModel.fromJson(json);
+      },
+      fallbackCall: () => _local.getSamplePayment(orderId, false),
+    );
+  }
+
+  @override
+  Future<EscrowActionResult<MidtransCheckResultModel>> checkMidtransStatus(
+    String orderId,
+  ) {
+    return _runWithFallback(
+      actionName: 'checkMidtransStatus',
+      isWrite: true,
+      remoteCall: () async {
+        final json = await _remote.checkMidtransStatus(orderId);
+        final paymentJson = json['payment'] as Map<String, dynamic>?;
+        return MidtransCheckResultModel(
+          paid: json['paid'] as bool? ?? false,
+          transactionStatus:
+              json['transaction_status']?.toString() ?? 'pending',
+          message: json['message']?.toString() ??
+              json['server_message']?.toString() ??
+              'Status Midtrans diperiksa.',
+          payment: paymentJson != null
+              ? EscrowPaymentModel.fromJson(paymentJson)
+              : null,
+        );
+      },
+      fallbackCall: () => MidtransCheckResultModel(
+        paid: true,
+        transactionStatus: 'settlement',
+        message: 'Pembayaran simulasi offline berhasil.',
+        payment: _local.getSamplePayment(orderId, true),
+      ),
+    );
+  }
+
+  @override
+  Future<EscrowActionResult<WalletSummaryModel>> fetchWalletSummary() {
+    return _runWithFallback(
+      actionName: 'fetchWalletSummary',
+      isWrite: false,
+      remoteCall: () async {
+        final json = await _remote.fetchWalletSummary();
+        return WalletSummaryModel.fromJson(json);
+      },
+      fallbackCall: () => const WalletSummaryModel(
+        saldoDompet: 100000,
+        mutations: [],
+      ),
+    );
+  }
+
+  @override
+  Future<EscrowActionResult<int>> withdrawWallet({
+    required int nominal,
+    required String methodLabel,
+    required String destinationAccount,
+  }) {
+    return _runWithFallback(
+      actionName: 'withdrawWallet',
+      isWrite: true,
+      remoteCall: () async {
+        final json = await _remote.withdrawWallet(
+          nominal: nominal,
+          methodLabel: methodLabel,
+          destinationAccount: destinationAccount,
+        );
+        final raw = json['saldo_dompet'];
+        return raw is num
+            ? raw.round()
+            : (double.tryParse(raw?.toString() ?? '0')?.round() ?? 0);
+      },
+      fallbackCall: () => 0,
+    );
+  }
+
+  @override
+  Future<EscrowActionResult<MidtransTopupSnapModel>> createTopupMidtrans(
+    int nominal,
+  ) {
+    return _runWithFallback(
+      actionName: 'createTopupMidtrans',
+      isWrite: true,
+      remoteCall: () async {
+        final json = await _remote.createTopupMidtrans(nominal);
+        return MidtransTopupSnapModel.fromJson(json);
+      },
+      fallbackCall: () => MidtransTopupSnapModel(
+        midtransOrderId: 'MOCK-TOPUP',
+        nominal: nominal,
+        snapToken: 'MOCK-TOKEN',
+        redirectUrl: '',
+        isSandbox: true,
+      ),
+    );
+  }
+
+  @override
+  Future<EscrowActionResult<MidtransCheckResultModel>> confirmTopupMidtrans(
+    String midtransOrderId,
+  ) {
+    return _runWithFallback(
+      actionName: 'confirmTopupMidtrans',
+      isWrite: true,
+      remoteCall: () async {
+        final json = await _remote.confirmTopupMidtrans(midtransOrderId);
+        final rawSaldo = json['saldo_dompet'];
+        return MidtransCheckResultModel(
+          paid: json['paid'] as bool? ?? false,
+          transactionStatus:
+              json['transaction_status']?.toString() ?? 'pending',
+          message: json['server_message']?.toString() ??
+              'Status Top Up diperiksa.',
+          saldoDompet: rawSaldo == null
+              ? null
+              : (rawSaldo is num
+                  ? rawSaldo.round()
+                  : double.tryParse(rawSaldo.toString())?.round()),
+        );
+      },
+      fallbackCall: () => const MidtransCheckResultModel(
+        paid: true,
+        transactionStatus: 'settlement',
+        message: 'Top Up simulasi offline berhasil.',
+        saldoDompet: 150000,
+      ),
+    );
+  }
+
+  @override
   Future<EscrowActionResult<void>> confirmCompletion(String orderId) {
     return _runWithFallback(
       actionName: 'confirmCompletion',

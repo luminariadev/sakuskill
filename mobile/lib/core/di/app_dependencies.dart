@@ -53,7 +53,9 @@ class AppDependencies {
       api: api,
       authRepository: authRepo,
       discoveryRepository: DiscoveryRepositoryImpl(
-        remote: DiscoveryRemoteDataSource(),
+        remote: DiscoveryRemoteDataSource(
+          tokenProvider: () => AuthSession.instance.accessToken,
+        ),
         local: const DiscoveryLocalDataSource(),
         forceLocal: AppConfig.useMockData,
       ),

@@ -9,7 +9,7 @@ class ListingsService {
     return { categories, skills };
   }
 
-  async searchDiscovery(queryParams) {
+  async searchDiscovery(queryParams, currentUser = null) {
     const lat = queryParams.lat ?? env.hyperlocal.defaultLat;
     const lng = queryParams.lng ?? env.hyperlocal.defaultLng;
     const radiusMeters = queryParams.radius_m ?? env.hyperlocal.defaultRadiusMeters;
@@ -18,6 +18,8 @@ class ListingsService {
     const page = queryParams.page || 1;
     const limit = queryParams.limit || 20;
     const offset = (page - 1) * limit;
+    const excludePenyediaId =
+      !queryParams.penyedia_id && currentUser?.user_id ? currentUser.user_id : null;
 
     const items = await listingsRepository.searchDiscovery({
       lat,
@@ -32,6 +34,7 @@ class ListingsService {
       maxHarga: queryParams.max_harga,
       minRating: queryParams.min_rating,
       penyediaId: queryParams.penyedia_id,
+      excludePenyediaId,
       sortBy: queryParams.sort_by || 'jarak',
       limit,
       offset,

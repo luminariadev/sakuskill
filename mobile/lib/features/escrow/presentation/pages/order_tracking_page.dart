@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 
+import '../../../../core/config/app_config.dart';
 import '../../../../core/demo/demo_data.dart';
 import '../../../../core/di/app_dependencies.dart';
 import '../../../../core/motion/saku_motion.dart';
@@ -13,6 +14,7 @@ import '../../../../core/widgets/saku_screen.dart';
 import '../../../../core/widgets/saku_sheets.dart';
 import '../../../../core/widgets/saku_surfaces.dart';
 import '../../../../core/widgets/saku_transaction.dart';
+import '../../../auth/data/auth_session.dart';
 import '../../data/datasources/escrow_remote_data_source.dart';
 import '../../data/models/escrow_order_model.dart';
 
@@ -302,6 +304,14 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
     final isPaid = currentOrder?.bolehLanjutInProgress ?? false;
     final pendingExt = currentOrder?.activeTimeExtension;
     final briefLines = _buildBriefLines(currentOrder);
+    final myId = AuthSession.instance.userId;
+    final lawanRole = (currentOrder?.peranLawanTransaksi ?? '').toLowerCase();
+    final isProviderRole = currentOrder != null &&
+        ((currentOrder.penyediaId?.isNotEmpty == true && myId != null)
+            ? currentOrder.penyediaId!.toLowerCase() == myId.toLowerCase()
+            : lawanRole.contains('pelanggan'));
+    final showCustomerActions = AppConfig.useMockData || !isProviderRole;
+    final showProviderActions = AppConfig.useMockData || isProviderRole;
 
     return SakuScreen(
       background: AppColors.canvasLight,
@@ -434,74 +444,110 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
 
         // --- AKSI SESUAI STATE MACHINE API v1.3 ---
         if (currentOrder != null && !isCancelled) ...[
-          // 1. Jika accepted tapi belum dibayar -> Tombol Bayar untuk Pelanggan
-          if (statusKode == 'accepted' && !isPaid)
-            SakuButton(
-              label: 'Lanjut Simulasi Pembayaran (${formatRupiah(amount)})',
-              onPressed: () => Navigator.of(context).pushNamed(
-                AppRoutes.payment,
-                arguments: currentOrder,
+          // 1. Jika accepted & belum dibayar
+          if (statusKode == 'accepted' && !isPaid) ...[
+            if (showCustomerActions)
+              SakuButton(
+                label: 'Lanjut Pembayaran Escrow (${formatRupiah(amount)})',
+                onPressed: () => Navigator.of(context).pushNamed(
+                  AppRoutes.payment,
+                  arguments: currentOrder,
+                ),
               ),
-            ),
+            if (!AppConfig.useMockData && isProviderRole)
+              const InfoBox(
+                text:
+                    'Menunggu pelanggan melunasi pembayaran ke Rekening Escrow sebelum pengerjaan dimulai.',
+                tone: SakuTone.escrow,
+                fontWeight: FontWeight.w500,
+              ),
+          ],
 
-          // 2. Jika accepted & sudah dibayar -> Tombol Mulai Kerjakan untuk Penyedia
-          if (statusKode == 'accepted' && isPaid)
-            SakuButton(
-              label: _submittingAction
-                  ? 'Memulai Pengerjaan...'
-                  : 'Mulai Kerjakan Pesanan (Penyedia)',
-              onPressed:
-                  _submittingAction ? null : () => _startWork(currentOrder),
-            ),
+          // 2. Jika accepted & sudah dibayar
+          if (statusKode == 'accepted' && isPaid) ...[
+            if (showProviderActions)
+              SakuButton(
+                label: _submittingAction
+                    ? 'Memulai Pengerjaan...'
+                    : 'Mulai Kerjakan Pesanan',
+                onPressed:
+                    _submittingAction ? null : () => _startWork(currentOrder),
+              ),
+            if (!AppConfig.useMockData && !isProviderRole)
+              const InfoBox(
+                text:
+                    'Pembayaran Anda sudah aman di Escrow. Menunggu penyedia jasa menekan Mulai Kerjakan.',
+                tone: SakuTone.success,
+                fontWeight: FontWeight.w500,
+              ),
+          ],
 
-          // 3. Jika in_progress -> Tombol Kirim Hasil & Buka Workroom untuk Penyedia
+          // 3. Jika in_progress
           if (statusKode == 'in_progress') ...[
-            SakuButton(
-              label: _submittingAction
-                  ? 'Mengirim Hasil...'
-                  : 'Kirim Hasil Kerja & Ajukan Selesai (Penyedia)',
-              onPressed: _submittingAction
-                  ? null
-                  : () => _requestCompletion(currentOrder),
-            ),
-            SakuButton(
-              label: 'Buka Ruang Pengerjaan / Ajukan Tambahan Waktu',
-              variant: SakuButtonVariant.outline,
-              onPressed: () async {
-                await Navigator.of(context).pushNamed(
-                  AppRoutes.workroom,
-                  arguments: currentOrder,
-                );
-                _syncLatestDetail();
-              },
-            ),
+            if (showProviderActions) ...[
+              SakuButton(
+                label: _submittingAction
+                    ? 'Mengirim Hasil...'
+                    : 'Kirim Hasil Kerja & Ajukan Selesai',
+                onPressed: _submittingAction
+                    ? null
+                    : () => _requestCompletion(currentOrder),
+              ),
+              SakuButton(
+                label: 'Buka Ruang Pengerjaan / Ajukan Tambahan Waktu',
+                variant: SakuButtonVariant.outline,
+                onPressed: () async {
+                  await Navigator.of(context).pushNamed(
+                    AppRoutes.workroom,
+                    arguments: currentOrder,
+                  );
+                  _syncLatestDetail();
+                },
+              ),
+            ],
+            if (!AppConfig.useMockData && !isProviderRole)
+              const InfoBox(
+                text:
+                    'Penyedia jasa sedang mengerjakan pesanan Anda. Pantau progres atau kirim pesan melalui Ruang Chat.',
+                tone: SakuTone.escrow,
+                fontWeight: FontWeight.w500,
+              ),
           ],
 
-          // 4. Jika completion_requested -> Tombol Periksa Hasil / Konfirmasi Selesai untuk Pelanggan
+          // 4. Jika completion_requested
           if (statusKode == 'completion_requested') ...[
-            SakuButton(
-              label: 'Periksa Hasil Kerja & Ajukan Revisi',
-              onPressed: () async {
-                await Navigator.of(context).pushNamed(
-                  AppRoutes.reviewWork,
-                  arguments: currentOrder,
-                );
-                _syncLatestDetail();
-              },
-            ),
-            SakuButton(
-              label: _submittingAction
-                  ? 'Melepas Dana...'
-                  : 'Konfirmasi Selesai & Lepas Dana (Pelanggan)',
-              variant: SakuButtonVariant.outline,
-              onPressed: _submittingAction
-                  ? null
-                  : () => _confirmCompletion(currentOrder),
-            ),
+            if (showCustomerActions) ...[
+              SakuButton(
+                label: 'Periksa Hasil Kerja & Ajukan Revisi',
+                onPressed: () async {
+                  await Navigator.of(context).pushNamed(
+                    AppRoutes.reviewWork,
+                    arguments: currentOrder,
+                  );
+                  _syncLatestDetail();
+                },
+              ),
+              SakuButton(
+                label: _submittingAction
+                    ? 'Melepas Dana...'
+                    : 'Konfirmasi Selesai & Lepas Dana',
+                variant: SakuButtonVariant.outline,
+                onPressed: _submittingAction
+                    ? null
+                    : () => _confirmCompletion(currentOrder),
+              ),
+            ],
+            if (!AppConfig.useMockData && isProviderRole)
+              const InfoBox(
+                text:
+                    'Hasil pekerjaan telah dikirim. Menunggu pelanggan memeriksa dan menyetujui pelepasan dana ke Dompet Anda.',
+                tone: SakuTone.success,
+                fontWeight: FontWeight.w500,
+              ),
           ],
 
-          // 5. Jika completed -> Tombol Beri Ulasan
-          if (statusKode == 'completed')
+          // 5. Jika completed
+          if (statusKode == 'completed' && showCustomerActions)
             SakuButton(
               label: 'Lihat Ringkasan & Beri Ulasan',
               onPressed: () => Navigator.of(context).pushNamed(

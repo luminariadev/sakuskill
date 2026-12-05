@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/config/app_config.dart';
 import '../../../../core/demo/demo_data.dart';
 import '../../../../core/di/app_dependencies.dart';
 import '../../../../core/motion/saku_motion.dart';
@@ -29,8 +30,10 @@ class _OrderDonePageState extends State<OrderDonePage> {
   int _stars = 5;
   bool _submitting = false;
   final _reviewCtrl = TextEditingController(
-    text: 'Hasil desain spanduk sangat memuaskan, resolusi cetak tajam '
-        'dan pengerjaan cepat. Recommended untuk promosi UMKM!',
+    text: AppConfig.useMockData
+        ? 'Hasil desain spanduk sangat memuaskan, resolusi cetak tajam '
+            'dan pengerjaan cepat. Recommended untuk promosi UMKM!'
+        : '',
   );
 
   @override
@@ -153,7 +156,7 @@ class _OrderDonePageState extends State<OrderDonePage> {
                 fontWeight: FontWeight.w500,
               ),
               Text(
-                'Dana simulasi telah diteruskan ke Saldo Dompet $providerName.',
+                'Dana telah diteruskan ke Saldo Dompet $providerName.',
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontSize: 13,
@@ -178,6 +181,7 @@ class _OrderDonePageState extends State<OrderDonePage> {
           SakuTextField(
             controller: _reviewCtrl,
             label: 'Ulasan Anda',
+            hint: 'Tuliskan kesan pengerjaan, ketepatan waktu, dan kualitas hasil kerja...',
             minLines: 4,
             maxLines: 6,
           ),

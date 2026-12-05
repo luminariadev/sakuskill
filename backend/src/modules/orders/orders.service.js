@@ -266,6 +266,12 @@ class OrdersService {
       markCompletedNow: normalizedTarget === 'completed',
     });
 
+    if (normalizedTarget === 'completed') {
+      await paymentsRepository.releaseEscrowToProviderWallet(order);
+    } else if (normalizedTarget === 'cancelled' || normalizedTarget === 'rejected') {
+      await paymentsRepository.refundEscrowToCustomerWallet(order);
+    }
+
     await ordersRepository.writeAuditLog({
       aktorId: user.user_id,
       aksi: 'ORDER_STATUS_' + normalizedTarget.toUpperCase(),

@@ -75,6 +75,42 @@ class _IncomingOrderPageState extends State<IncomingOrderPage> {
     }
   }
 
+  /// POST /api/v1/orders/:id/start-work
+  Future<void> _startWork(EscrowOrderModel currentOrder) async {
+    if (_processing) return;
+    SakuMotion.tick();
+    setState(() => _processing = true);
+    final repo = AppScope.of(context).escrowRepository;
+
+    try {
+      final result = await repo.startWork(currentOrder.orderId);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Pengerjaan dimulai! Anda kini berada di Ruang Proyek.'),
+          backgroundColor: Colors.green.shade700,
+        ),
+      );
+      Navigator.of(context)
+          .pushReplacementNamed(AppRoutes.tracking, arguments: result.data);
+    } on EscrowException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message), backgroundColor: Colors.red.shade700),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal memulai pekerjaan: $e'),
+          backgroundColor: Colors.red.shade700,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _processing = false);
+    }
+  }
+
   /// POST /api/v1/orders/:id/accept
   Future<void> _accept(EscrowOrderModel? currentOrder) async {
     if (_processing) return;
@@ -336,8 +372,8 @@ class _IncomingOrderPageState extends State<IncomingOrderPage> {
         ),
         InfoBox(
           text:
-              '${(currentOrder?.statusPesanan ?? 'PESANAN BARU').toUpperCase()} · ${isAccepted ? 'SIAP PEMBAYARAN ESCROW' : 'MENUNGGU RESPONS'}',
-          tone: SakuTone.escrow,
+              '${(currentOrder?.statusPesanan ?? 'PESANAN BARU').toUpperCase()} · ${isAccepted ? (isPaid ? 'PEMBAYARAN LUNAS · SIAP DIKERJAKAN' : 'SIAP PEMBAYARAN ESCROW') : 'MENUNGGU RESPONS'}',
+          tone: (isAccepted && isPaid) ? SakuTone.success : SakuTone.escrow,
           fontWeight: FontWeight.w500,
         ),
         SakuCard(
@@ -439,15 +475,24 @@ class _IncomingOrderPageState extends State<IncomingOrderPage> {
           ] else ...[
             InfoBox(
               text: isAccepted
-                  ? 'Pesanan sudah Anda setujui. Menunggu pelanggan menyelesaikan pembayaran ke rekening escrow.'
+                  ? (isPaid
+                      ? 'Pembayaran pelanggan sudah lunas dan diamankan di Rekening Escrow! Tekan tombol di bawah untuk mulai mengerjakan pesanan.'
+                      : 'Pesanan sudah Anda setujui. Menunggu pelanggan menyelesaikan pembayaran ke rekening escrow.')
                   : 'Status pesanan saat ini: ${currentOrder?.statusPesanan ?? statusKode}.',
-              tone: SakuTone.escrow,
+              tone: (isAccepted && isPaid) ? SakuTone.success : SakuTone.escrow,
               fontWeight: FontWeight.w500,
             ),
-            SakuButton(
-              label: _processing ? 'Memuat...' : 'Segarkan Status Pesanan',
-              onPressed: _processing ? null : () => _refreshOrder(currentOrder),
-            ),
+            if (isAccepted && isPaid && currentOrder != null)
+              SakuButton(
+                key: const Key('provider-start-work'),
+                label: _processing ? 'Memulai...' : 'Mulai Kerjakan Pesanan',
+                onPressed: _processing ? null : () => _startWork(currentOrder),
+              )
+            else
+              SakuButton(
+                label: _processing ? 'Memuat...' : 'Segarkan Status Pesanan',
+                onPressed: _processing ? null : () => _refreshOrder(currentOrder),
+              ),
             if (canCancelPrePayment)
               SakuButton(
                 label: 'Batalkan Pesanan',
@@ -457,7 +502,21 @@ class _IncomingOrderPageState extends State<IncomingOrderPage> {
               ),
           ],
         ] else ...[
-          if (isAccepted) ...[
+          if (isAccepted && isPaid) ...[
+            SakuButton(
+              key: const Key('customer-track-paid-order'),
+              label: 'Pantau Progres Pesanan',
+              onPressed: () => Navigator.of(context).pushReplacementNamed(
+                AppRoutes.tracking,
+                arguments: currentOrder,
+              ),
+            ),
+            const InfoBox(
+              text: 'Pembayaran Anda sudah berhasil dan aman di Escrow. Menunggu penyedia jasa menekan Mulai Kerjakan.',
+              tone: SakuTone.success,
+              fontWeight: FontWeight.w500,
+            ),
+          ] else if (isAccepted) ...[
             SakuButton(
               key: const Key('customer-pay-escrow'),
               label: 'Lanjut Pembayaran Escrow',

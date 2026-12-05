@@ -4,6 +4,16 @@ const adminController = require('./admin.controller');
 
 const router = express.Router();
 
+// Pastikan respons admin tidak pernah di-cache oleh browser/CDN agar selalu real-time
+router.use((req, res, next) => {
+  res.set({
+    'Cache-Control': 'no-store, no-cache, must-revalidate, private',
+    Pragma: 'no-cache',
+    Expires: '0',
+  });
+  return next();
+});
+
 // Seluruh endpoint admin diproteksi dengan otentikasi JWT & peran Administrator
 router.use(authenticate, requireAdmin);
 
