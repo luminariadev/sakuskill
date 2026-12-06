@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../../../core/demo/demo_data.dart';
 import '../../../../core/di/app_dependencies.dart';
@@ -83,7 +85,8 @@ class _OrderChatPageState extends State<OrderChatPage> {
           mine: true,
         ),
         ChatMessage(
-          text: 'Baik Mbak, saya setuju. Saya langsung proses pembayarannya ya.',
+          text:
+              'Baik Mbak, saya setuju. Saya langsung proses pembayarannya ya.',
           time: formatTimeWib(now.subtract(const Duration(minutes: 2))),
         ),
       ];
@@ -123,10 +126,12 @@ class _OrderChatPageState extends State<OrderChatPage> {
         (json['sender_id'] ?? json['pengirim_id'])?.toString().trim() ?? '';
     final rawTime = (json['dibuat_pada'] ?? json['created_at'])?.toString();
     final dt = rawTime != null ? DateTime.tryParse(rawTime)?.toLocal() : null;
-    final timeStr = dt != null ? formatTimeWib(dt) : formatTimeWib(DateTime.now());
+    final timeStr =
+        dt != null ? formatTimeWib(dt) : formatTimeWib(DateTime.now());
 
     return ChatMessage(
       text: (json['isi_pesan'] ?? json['pesan'])?.toString() ?? '',
+      attachment: ChatAttachment.fromJson(json['lampiran']),
       time: timeStr,
       mine: currentUserId != null &&
           currentUserId.isNotEmpty &&
@@ -143,7 +148,9 @@ class _OrderChatPageState extends State<OrderChatPage> {
         myId.isNotEmpty) {
       return order.penyediaId!.toLowerCase() == myId.toLowerCase();
     }
-    return (order.peranLawanTransaksi ?? '').toLowerCase().contains('pelanggan');
+    return (order.peranLawanTransaksi ?? '')
+        .toLowerCase()
+        .contains('pelanggan');
   }
 
   Future<void> _refreshOrderDetail(String orderId) async {
@@ -176,7 +183,8 @@ class _OrderChatPageState extends State<OrderChatPage> {
     } on EscrowException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message), backgroundColor: Colors.red.shade700),
+        SnackBar(
+            content: Text(e.message), backgroundColor: Colors.red.shade700),
       );
     } catch (e) {
       if (!mounted) return;
@@ -200,7 +208,8 @@ class _OrderChatPageState extends State<OrderChatPage> {
       final myId = _resolveCurrentUserId(_resolveOrder(context));
 
       setState(() {
-        _messages = res.data.map((e) => _mapJsonToChatMessage(e, myId)).toList();
+        _messages =
+            res.data.map((e) => _mapJsonToChatMessage(e, myId)).toList();
       });
     } catch (_) {
       // Abaikan error saat background polling
@@ -217,10 +226,107 @@ class _OrderChatPageState extends State<OrderChatPage> {
     if (ok && mounted) _input.clear();
   }
 
+  /// Pilih foto (galeri/kamera) atau dokumen, lalu kirim sebagai lampiran.
+  Future<void> _attach(EscrowOrderModel? currentOrder) async {
+    if (_sendingMessage) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final choice = await showSakuSheet<String>(
+      context,
+      // Material transparan: efek ketuk ListTile tampil di dalam sheet.
+      builder: (ctx) => Material(
+        type: MaterialType.transparency,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 4,
+          children: [
+            for (final (key, icon, label) in const [
+              ('gallery', Icons.photo_library_outlined, 'Foto dari Galeri'),
+              ('camera', Icons.photo_camera_outlined, 'Ambil Foto'),
+              (
+                'file',
+                Icons.description_outlined,
+                'Dokumen (PDF, Word, Excel, dll.)'
+              ),
+            ])
+              ListTile(
+                key: Key('attach-$key'),
+                leading: Icon(icon, color: AppColors.primary),
+                title: Text(label),
+                onTap: () => Navigator.of(ctx).pop(key),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (choice == null) return;
+
+    ChatAttachment? attachment;
+    try {
+      if (choice == 'file') {
+        final file = await FilePicker.pickFile(
+          type: FileType.custom,
+          allowedExtensions: ChatAttachment.documentExtensions,
+        );
+        if (file == null) return;
+        final mime = ChatAttachment.mimeFor(file.name);
+        if (mime == null) {
+          messenger.showSnackBar(const SnackBar(
+            content: Text('Jenis file ini belum didukung.'),
+          ));
+          return;
+        }
+        final size = await file.length() ?? 0;
+        if (size > ChatAttachment.maxBytes) {
+          messenger.showSnackBar(const SnackBar(
+            content: Text('File terlalu besar. Maksimal 1,4 MB.'),
+          ));
+          return;
+        }
+        attachment = ChatAttachment.fromBytes(
+          name: file.name,
+          mime: mime,
+          bytes: await file.readAsBytes(),
+        );
+      } else {
+        final photo = await ImagePicker().pickImage(
+          source: choice == 'camera' ? ImageSource.camera : ImageSource.gallery,
+          maxWidth: 1280,
+          maxHeight: 1280,
+          imageQuality: 75,
+        );
+        if (photo == null) return;
+        final bytes = await photo.readAsBytes();
+        if (bytes.length > ChatAttachment.maxBytes) {
+          messenger.showSnackBar(const SnackBar(
+            content: Text('Foto terlalu besar. Maksimal 1,4 MB.'),
+          ));
+          return;
+        }
+        final mime = ChatAttachment.mimeFor(photo.name) ?? 'image/jpeg';
+        attachment = ChatAttachment.fromBytes(
+            name: photo.name, mime: mime, bytes: bytes);
+      }
+    } catch (_) {
+      messenger.showSnackBar(const SnackBar(
+        content: Text('File tidak bisa dibuka. Izinkan akses lalu coba lagi.'),
+      ));
+      return;
+    }
+    if (!mounted) return;
+    // Teks yang sedang diketik ikut terkirim sebagai keterangan.
+    final ok = await _handleSendMessage(
+      _input.text.trim(),
+      currentOrder,
+      attachment: attachment,
+    );
+    if (ok && mounted) _input.clear();
+  }
+
   Future<bool> _handleSendMessage(
     String text,
-    EscrowOrderModel? currentOrder,
-  ) async {
+    EscrowOrderModel? currentOrder, {
+    ChatAttachment? attachment,
+  }) async {
     if (currentOrder == null || currentOrder.orderId.isEmpty) {
       final now = DateTime.now();
       setState(() {
@@ -230,6 +336,7 @@ class _OrderChatPageState extends State<OrderChatPage> {
             text: text,
             time: formatTimeWib(now),
             mine: true,
+            attachment: attachment,
           ),
         ];
       });
@@ -242,8 +349,18 @@ class _OrderChatPageState extends State<OrderChatPage> {
       final res = await repo.sendOrderMessage(
         orderId: currentOrder.orderId,
         isiPesan: text,
+        lampiran: attachment?.toJson(),
       );
       if (!mounted) return false;
+      // Server lama mengabaikan lampiran (lihat
+      // docs/KONTRAK_CHAT_LAMPIRAN_ONLINE.md): beri tahu pengguna.
+      if (attachment != null && res.data['lampiran'] == null) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text(
+            'Kirim lampiran belum didukung server. Pesan teks tetap terkirim.',
+          ),
+        ));
+      }
       final myId = _resolveCurrentUserId(currentOrder);
       setState(() {
         _messages = [..._messages, _mapJsonToChatMessage(res.data, myId)];
@@ -253,7 +370,10 @@ class _OrderChatPageState extends State<OrderChatPage> {
       if (!mounted) return false;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(e.message),
+          // Server lama menolak pesan tanpa teks (lampiran saja) dengan 422.
+          content: Text(attachment != null && e.code == 'VALIDATION_ERROR'
+              ? 'Kirim lampiran belum didukung server.'
+              : e.message),
           backgroundColor: Colors.red.shade700,
         ),
       );
@@ -286,7 +406,8 @@ class _OrderChatPageState extends State<OrderChatPage> {
     if (currentOrder.orderId.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Mode demo: Proposal negosiasi diperbarui secara lokal.'),
+          content:
+              Text('Mode demo: Proposal negosiasi diperbarui secara lokal.'),
         ),
       );
       return;
@@ -474,7 +595,9 @@ class _OrderChatPageState extends State<OrderChatPage> {
             fontWeight: FontWeight.w500,
           ),
           SakuButton(
-            label: isProvider ? 'Lihat Ringkasan Pesanan' : 'Lihat Ringkasan & Ulasan',
+            label: isProvider
+                ? 'Lihat Ringkasan Pesanan'
+                : 'Lihat Ringkasan & Ulasan',
             onPressed: () => Navigator.of(context).pushNamed(
               AppRoutes.orderDone,
               arguments: currentOrder,
@@ -508,8 +631,8 @@ class _OrderChatPageState extends State<OrderChatPage> {
 
     return SakuButton(
       label: label,
-      onPressed: () => Navigator.of(context)
-          .pushNamed(targetRoute, arguments: currentOrder),
+      onPressed: () =>
+          Navigator.of(context).pushNamed(targetRoute, arguments: currentOrder),
     );
   }
 
@@ -534,9 +657,21 @@ class _OrderChatPageState extends State<OrderChatPage> {
         sending: _sendingMessage,
         hint: 'Ketik pesan kesepakatan...',
         onSend: () => _sendFromBar(currentOrder),
+        onAttach: () => _attach(currentOrder),
       ),
       children: [
         PageHeader(providerName),
+        // Hanya tampil bila server mengirim data aktivitas lawan (≤ 2 menit).
+        if (currentOrder?.isLawanOnline() ?? false)
+          const Text(
+            'Online',
+            key: Key('chat-online'),
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: AppColors.primary,
+            ),
+          ),
         InfoBox(
           tone: SakuTone.escrow,
           padding: const EdgeInsets.all(14),
@@ -661,7 +796,8 @@ class _ProposalSheetState extends State<_ProposalSheet> {
   Widget build(BuildContext context) {
     return SakuSheetContent(
       title: 'Ajukan Penyesuaian Kesepakatan',
-      message: 'Usulkan perubahan ruang lingkup, harga tawaran, atau tenggat waktu:',
+      message:
+          'Usulkan perubahan ruang lingkup, harga tawaran, atau tenggat waktu:',
       body: [
         SakuTextField(
           controller: _scopeCtrl,
@@ -684,7 +820,8 @@ class _ProposalSheetState extends State<_ProposalSheet> {
       cancelLabel: 'Batal',
       onConfirm: () {
         final scope = _scopeCtrl.text.trim();
-        final price = int.tryParse(_priceCtrl.text.trim()) ?? widget.order.harga;
+        final price =
+            int.tryParse(_priceCtrl.text.trim()) ?? widget.order.harga;
         final days = int.tryParse(_daysCtrl.text.trim()) ?? 3;
         Navigator.of(context).pop(
           _ProposalDraft(

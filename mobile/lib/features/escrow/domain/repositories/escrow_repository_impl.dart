@@ -86,6 +86,7 @@ class EscrowRepositoryImpl implements EscrowRepository {
   Future<EscrowActionResult<ChatMessageMap>> sendOrderMessage({
     required String orderId,
     required String isiPesan,
+    Map<String, Object?>? lampiran,
   }) {
     return _runWithFallback(
       actionName: 'sendOrderMessage',
@@ -93,12 +94,14 @@ class EscrowRepositoryImpl implements EscrowRepository {
       remoteCall: () => _remote.sendOrderMessage(
         orderId: orderId,
         isiPesan: isiPesan,
+        lampiran: lampiran,
       ),
       fallbackCall: () => {
         'message_id': 'local-${DateTime.now().millisecondsSinceEpoch}',
         'order_id': orderId,
         'sender_id': '',
         'isi_pesan': isiPesan.trim(),
+        'lampiran': lampiran,
         'dibuat_pada': DateTime.now().toUtc().toIso8601String(),
       },
     );

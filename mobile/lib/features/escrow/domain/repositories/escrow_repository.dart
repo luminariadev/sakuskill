@@ -28,6 +28,7 @@ abstract class EscrowRepository {
   Future<EscrowActionResult<ChatMessageMap>> sendOrderMessage({
     required String orderId,
     required String isiPesan,
+    Map<String, Object?>? lampiran,
   });
 
   Future<EscrowActionResult<EscrowOrderModel>> createOrder({

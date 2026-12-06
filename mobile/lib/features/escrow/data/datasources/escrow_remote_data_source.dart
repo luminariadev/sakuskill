@@ -574,16 +574,21 @@ class EscrowRemoteDataSource {
   }
 
   /// POST /api/v1/orders/:id/messages
+  /// [lampiran]: `{nama, tipe, ukuran, data}` (docs/KONTRAK_CHAT_LAMPIRAN_ONLINE.md).
   Future<JsonMap> sendOrderMessage({
     required String orderId,
     required String isiPesan,
+    Map<String, Object?>? lampiran,
   }) async {
     final uri = Uri.parse('$_baseUrl/orders/$orderId/messages');
     final response = await _client
         .post(
           uri,
           headers: await _headers(),
-          body: jsonEncode({'isi_pesan': isiPesan.trim()}),
+          body: jsonEncode({
+            if (isiPesan.trim().isNotEmpty) 'isi_pesan': isiPesan.trim(),
+            if (lampiran != null) 'lampiran': lampiran,
+          }),
         )
         .timeout(AppConfig.networkTimeout);
 

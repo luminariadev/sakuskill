@@ -49,6 +49,7 @@ class EscrowOrderModel {
     this.labelStepper,
     this.namaLawanTransaksi,
     this.peranLawanTransaksi,
+    this.lawanTerakhirAktif,
     this.tenggat,
     this.detikTersisa,
     this.terlambatDetik = 0,
@@ -85,6 +86,17 @@ class EscrowOrderModel {
   final String? labelStepper;
   final String? namaLawanTransaksi;
   final String? peranLawanTransaksi;
+
+  /// Kapan lawan transaksi terakhir memakai aplikasi (null = server belum
+  /// mengirim; lihat docs/KONTRAK_CHAT_LAMPIRAN_ONLINE.md).
+  final DateTime? lawanTerakhirAktif;
+
+  /// "Online" bila lawan aktif dalam 2 menit terakhir.
+  bool isLawanOnline([DateTime? now]) {
+    final t = lawanTerakhirAktif;
+    if (t == null) return false;
+    return (now ?? DateTime.now()).difference(t).inSeconds.abs() <= 120;
+  }
   final DateTime? tenggat;
   final int? detikTersisa;
   final int terlambatDetik;
@@ -286,6 +298,14 @@ class EscrowOrderModel {
               ? (json['nama_pelanggan'] != null ? 'Pelanggan' : null)
               : (json['nama_penyedia'] != null ? 'Penyedia Jasa' : null)))
           as String?,
+      lawanTerakhirAktif: DateTime.tryParse(
+        ((iAmProvider
+                    ? json['terakhir_aktif_pelanggan']
+                    : json['terakhir_aktif_penyedia']) ??
+                lawan?['terakhir_aktif'] ??
+                '')
+            .toString(),
+      )?.toLocal(),
       tenggat: parsedTenggat,
       detikTersisa: computedRemaining,
       terlambatDetik: computedLateSeconds,
@@ -325,6 +345,7 @@ class EscrowOrderModel {
     String? labelStepper,
     String? namaLawanTransaksi,
     String? peranLawanTransaksi,
+    DateTime? lawanTerakhirAktif,
     DateTime? tenggat,
     int? detikTersisa,
     int? terlambatDetik,
@@ -359,6 +380,7 @@ class EscrowOrderModel {
       labelStepper: labelStepper ?? this.labelStepper,
       namaLawanTransaksi: namaLawanTransaksi ?? this.namaLawanTransaksi,
       peranLawanTransaksi: peranLawanTransaksi ?? this.peranLawanTransaksi,
+      lawanTerakhirAktif: lawanTerakhirAktif ?? this.lawanTerakhirAktif,
       tenggat: tenggat ?? this.tenggat,
       detikTersisa: detikTersisa ?? this.detikTersisa,
       terlambatDetik: terlambatDetik ?? this.terlambatDetik,

@@ -66,5 +66,9 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>SakuSkill memakai galeri untuk foto profil dan lampiran chat.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>SakuSkill memakai kamera untuk foto profil dan lampiran chat.</string>
 </dict>
 </plist>

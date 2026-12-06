@@ -6,18 +6,28 @@ import '../motion/saku_motion.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_dimens.dart';
 import '../utils/formatters.dart';
+import 'chat_attachment.dart';
 import 'saku_icon.dart';
+
+export 'chat_attachment.dart' show ChatAttachment;
 
 /// Satu pesan chat.
 class ChatMessage {
-  const ChatMessage(
-      {required this.text, required this.time, this.mine = false});
+  const ChatMessage({
+    required this.text,
+    required this.time,
+    this.mine = false,
+    this.attachment,
+  });
 
   final String text;
   final String time;
 
   /// True = dikirim pengguna (gelembung hijau, ✓✓).
   final bool mine;
+
+  /// Foto/dokumen yang dilampirkan (opsional).
+  final ChatAttachment? attachment;
 }
 
 /// Gelembung chat gaya WhatsApp: ujung lancip di sisi pengirim (atas kanan
@@ -66,10 +76,20 @@ class ChatBubble extends StatelessWidget {
           crossAxisAlignment: WrapCrossAlignment.end,
           spacing: 8,
           children: [
-            Text(
-              message.text,
-              style: TextStyle(fontSize: 14, height: 19 / 14, color: textColor),
-            ),
+            if (message.attachment != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: _AttachmentView(
+                  attachment: message.attachment!,
+                  textColor: textColor,
+                ),
+              ),
+            if (message.text.trim().isNotEmpty)
+              Text(
+                message.text,
+                style:
+                    TextStyle(fontSize: 14, height: 19 / 14, color: textColor),
+              ),
             Padding(
               padding: const EdgeInsets.only(top: 2),
               child: Row(
@@ -96,6 +116,94 @@ class ChatBubble extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Isi lampiran di gelembung: foto (ketuk = layar penuh) atau kartu dokumen.
+class _AttachmentView extends StatelessWidget {
+  const _AttachmentView({required this.attachment, required this.textColor});
+
+  final ChatAttachment attachment;
+  final Color textColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final bytes = attachment.bytes;
+    if (attachment.isImage && bytes != null) {
+      return GestureDetector(
+        key: const Key('chat-attachment-image'),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => Scaffold(
+              backgroundColor: Colors.black,
+              appBar: AppBar(
+                backgroundColor: Colors.black,
+                foregroundColor: Colors.white,
+                title: Text(attachment.name, overflow: TextOverflow.ellipsis),
+              ),
+              body: InteractiveViewer(
+                child: Center(child: Image.memory(bytes)),
+              ),
+            ),
+          ),
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(8),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 220, maxHeight: 260),
+            child:
+                Image.memory(bytes, fit: BoxFit.cover, gaplessPlayback: true),
+          ),
+        ),
+      );
+    }
+    return Container(
+      key: const Key('chat-attachment-file'),
+      constraints: const BoxConstraints(maxWidth: 230),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.04),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 10,
+        children: [
+          Icon(
+            attachment.mime == 'application/pdf'
+                ? Icons.picture_as_pdf_rounded
+                : Icons.insert_drive_file_rounded,
+            size: 30,
+            color: textColor,
+          ),
+          Flexible(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  attachment.name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: textColor,
+                  ),
+                ),
+                Text(
+                  attachment.sizeLabel,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -194,12 +302,16 @@ class ChatComposer extends StatelessWidget {
     required this.onSend,
     this.hint = 'Ketik pesan...',
     this.sending = false,
+    this.onAttach,
   });
 
   final TextEditingController controller;
   final VoidCallback onSend;
   final String hint;
   final bool sending;
+
+  /// Bila diisi, tombol klip (lampirkan foto/dokumen) tampil di kolom ketik.
+  final VoidCallback? onAttach;
 
   @override
   Widget build(BuildContext context) {
@@ -209,7 +321,7 @@ class ChatComposer extends StatelessWidget {
       children: [
         Expanded(
           child: Container(
-            padding: const EdgeInsets.fromLTRB(16, 0, 8, 0),
+            padding: EdgeInsets.fromLTRB(onAttach == null ? 16 : 4, 0, 8, 0),
             // Tanpa `alignment`: Container ber-alignment melebar ke tinggi
             // maksimum, sehingga di bottomBar kolom ketik memenuhi layar.
             constraints: const BoxConstraints(minHeight: 46),
@@ -223,26 +335,43 @@ class ChatComposer extends StatelessWidget {
                     offset: Offset(0, 1)),
               ],
             ),
-            child: TextField(
-              key: const Key('chat-input'),
-              controller: controller,
-              onSubmitted: (_) => onSend(),
-              textInputAction: TextInputAction.send,
-              minLines: 1,
-              maxLines: 4,
-              style:
-                  const TextStyle(fontSize: 14, color: AppColors.textPrimary),
-              decoration: InputDecoration(
-                isDense: true,
-                filled: false,
-                contentPadding: const EdgeInsets.symmetric(vertical: 12),
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
-                hintText: hint,
-                hintStyle: const TextStyle(
-                    fontSize: 13, color: AppColors.textSecondary),
-              ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                if (onAttach != null)
+                  IconButton(
+                    key: const Key('chat-attach'),
+                    tooltip: 'Lampirkan foto atau dokumen',
+                    onPressed: sending ? null : onAttach,
+                    icon: const Icon(
+                      Icons.attach_file_rounded,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                Expanded(
+                  child: TextField(
+                    key: const Key('chat-input'),
+                    controller: controller,
+                    onSubmitted: (_) => onSend(),
+                    textInputAction: TextInputAction.send,
+                    minLines: 1,
+                    maxLines: 4,
+                    style: const TextStyle(
+                        fontSize: 14, color: AppColors.textPrimary),
+                    decoration: InputDecoration(
+                      isDense: true,
+                      filled: false,
+                      contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      hintText: hint,
+                      hintStyle: const TextStyle(
+                          fontSize: 13, color: AppColors.textSecondary),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -278,12 +407,16 @@ class ChatComposerBar extends StatelessWidget {
     required this.onSend,
     this.hint = 'Ketik pesan...',
     this.sending = false,
+    this.onAttach,
   });
 
   final TextEditingController controller;
   final VoidCallback onSend;
   final String hint;
   final bool sending;
+
+  /// Bila diisi, tombol klip (lampirkan foto/dokumen) tampil di kolom ketik.
+  final VoidCallback? onAttach;
 
   @override
   Widget build(BuildContext context) {
@@ -303,6 +436,7 @@ class ChatComposerBar extends StatelessWidget {
                 onSend: onSend,
                 hint: hint,
                 sending: sending,
+                onAttach: onAttach,
               ),
             ],
           ),

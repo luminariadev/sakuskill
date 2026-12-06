@@ -211,6 +211,7 @@ class _InboxPageState extends State<InboxPage> {
           time: latest.statusPesanan,
           messageCount: totalMessages,
           orders: orders,
+          online: orders.any((o) => o.isLawanOnline()),
         ),
       );
     }
@@ -387,8 +388,12 @@ class _InboxItem {
     this.messageCount = 0,
     this.orders = const [],
     this.barter,
+    this.online = false,
   });
 
+  /// Lawan chat aktif ≤ 2 menit terakhir (data dari server; lihat
+  /// docs/KONTRAK_CHAT_LAMPIRAN_ONLINE.md).
+  final bool online;
   final ConversationKind kind;
   final String name;
   final String subtitle;
@@ -529,6 +534,16 @@ class _ConversationCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.end,
               spacing: 5,
               children: [
+                if (item.online)
+                  const Text(
+                    'Online',
+                    key: Key('inbox-online'),
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.primary,
+                    ),
+                  ),
                 Text(
                   item.time,
                   style: TextStyle(
