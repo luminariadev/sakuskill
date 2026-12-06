@@ -110,7 +110,7 @@ class _EscrowPaymentPageState extends State<EscrowPaymentPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Pembayaran via Saldo Dompet berhasil (${payRes.data.referensiSimulasi})! Dana ditahan aman di Escrow.',
+            'Pembayaran via Saldo Dompet berhasil (${payRes.data.referensiSimulasi})! Dana ditahan aman sampai pekerjaan selesai.',
           ),
           backgroundColor: Colors.green.shade700,
         ),
@@ -391,7 +391,7 @@ class _EscrowPaymentPageState extends State<EscrowPaymentPage> {
           const InfoBox(
             text:
                 'Anda berperan sebagai Penyedia Jasa pada pesanan ini. Pelanggan '
-                'yang melakukan pembayaran & penguncian dana ke Rekening Bersama Escrow. '
+                'yang melakukan pembayaran & penguncian dana ke Rekening Bersama. '
                 'Dana akan otomatis diteruskan ke saldo Anda setelah pekerjaan disetujui pelanggan.',
             tone: SakuTone.escrow,
             fontWeight: FontWeight.w500,
@@ -434,7 +434,7 @@ class _EscrowPaymentPageState extends State<EscrowPaymentPage> {
               AmountRow('Harga jasa', amount),
               const AmountRow('Biaya Layanan SakuSkill', 'Rp 0'),
               const Text(
-                'Simulasi Gratis (MVP)',
+                'Gratis (Simulasi)',
                 style: TextStyle(
                   fontSize: 11,
                   height: 15 / 11,

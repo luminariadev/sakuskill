@@ -24,16 +24,16 @@ class HelpCenterPage extends StatefulWidget {
 class _HelpCenterPageState extends State<HelpCenterPage> {
   static const List<_FaqItem> _faqs = [
     _FaqItem(
-      title: 'Bagaimana cara kerja Rekening Bersama Escrow?',
+      title: 'Bagaimana cara kerja Rekening Bersama?',
       body:
           'Dana yang dibayarkan klien ditahan sistem sementara selama pengerjaan jasa. '
           'Penyedia menerima saldo hanya setelah klien memeriksa dan menyetujui hasil pekerjaan.',
     ),
     _FaqItem(
-      title: 'Kapan pembayaran Escrow dibuka?',
+      title: 'Kapan saya bisa membayar pesanan?',
       body:
           'Setelah klien mengirim pesanan, penyedia jasa harus meninjau dan menekan "Terima & Sepakati Pesanan" terlebih dahulu. '
-          'Setelah disetujui, tombol pembayaran Escrow otomatis aktif di halaman Klien.',
+          'Setelah penyedia menyetujui pesanan, tombol pembayaran otomatis muncul di halaman pesanan Anda.',
     ),
     _FaqItem(
       title: 'Bagaimana alur & aturan Smart Barter (Rp 0)?',

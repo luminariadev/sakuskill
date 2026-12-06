@@ -372,7 +372,7 @@ class _IncomingOrderPageState extends State<IncomingOrderPage> {
         ),
         InfoBox(
           text:
-              '${(currentOrder?.statusPesanan ?? 'PESANAN BARU').toUpperCase()} · ${isAccepted ? (isPaid ? 'PEMBAYARAN LUNAS · SIAP DIKERJAKAN' : 'SIAP PEMBAYARAN ESCROW') : 'MENUNGGU RESPONS'}',
+              '${(currentOrder?.statusPesanan ?? 'PESANAN BARU').toUpperCase()} · ${isAccepted ? (isPaid ? 'PEMBAYARAN LUNAS · SIAP DIKERJAKAN' : 'SIAP DIBAYAR') : 'MENUNGGU RESPONS'}',
           tone: (isAccepted && isPaid) ? SakuTone.success : SakuTone.escrow,
           fontWeight: FontWeight.w500,
         ),
@@ -476,8 +476,8 @@ class _IncomingOrderPageState extends State<IncomingOrderPage> {
             InfoBox(
               text: isAccepted
                   ? (isPaid
-                      ? 'Pembayaran pelanggan sudah lunas dan diamankan di Rekening Escrow! Tekan tombol di bawah untuk mulai mengerjakan pesanan.'
-                      : 'Pesanan sudah Anda setujui. Menunggu pelanggan menyelesaikan pembayaran ke rekening escrow.')
+                      ? 'Pembayaran pelanggan sudah lunas dan disimpan aman! Tekan tombol di bawah untuk mulai mengerjakan pesanan.'
+                      : 'Pesanan sudah Anda setujui. Menunggu pelanggan menyelesaikan pembayaran.')
                   : 'Status pesanan saat ini: ${currentOrder?.statusPesanan ?? statusKode}.',
               tone: (isAccepted && isPaid) ? SakuTone.success : SakuTone.escrow,
               fontWeight: FontWeight.w500,
@@ -512,14 +512,14 @@ class _IncomingOrderPageState extends State<IncomingOrderPage> {
               ),
             ),
             const InfoBox(
-              text: 'Pembayaran Anda sudah berhasil dan aman di Escrow. Menunggu penyedia jasa menekan Mulai Kerjakan.',
+              text: 'Pembayaran Anda berhasil dan disimpan aman. Menunggu penyedia jasa mulai mengerjakan.',
               tone: SakuTone.success,
               fontWeight: FontWeight.w500,
             ),
           ] else if (isAccepted) ...[
             SakuButton(
               key: const Key('customer-pay-escrow'),
-              label: 'Lanjut Pembayaran Escrow',
+              label: 'Lanjut ke Pembayaran',
               onPressed: () {
                 Navigator.of(context).pushReplacement(
                   MaterialPageRoute(
@@ -529,14 +529,14 @@ class _IncomingOrderPageState extends State<IncomingOrderPage> {
               },
             ),
             const InfoBox(
-              text: 'Penyedia jasa telah menyetujui pesanan Anda. Silakan amankan dana ke Rekening Bersama Escrow untuk memulai pengerjaan.',
+              text: 'Penyedia jasa telah menyetujui pesanan Anda. Silakan lakukan pembayaran agar pengerjaan bisa dimulai.',
               tone: SakuTone.escrow,
               fontWeight: FontWeight.w500,
             ),
           ] else ...[
             InfoBox(
               text: isSubmitted
-                  ? 'Pesanan Anda sudah terkirim ke $counterpartyName. Menunggu penyedia jasa menyetujui pesanan sebelum pembayaran escrow dibuka.'
+                  ? 'Pesanan Anda sudah terkirim ke $counterpartyName. Menunggu penyedia jasa menyetujui pesanan sebelum Anda bisa membayar.'
                   : 'Status pesanan saat ini: ${currentOrder?.statusPesanan ?? statusKode}.',
               tone: SakuTone.escrow,
               fontWeight: FontWeight.w500,

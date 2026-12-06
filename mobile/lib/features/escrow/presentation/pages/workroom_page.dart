@@ -151,7 +151,7 @@ class _WorkroomPageState extends State<WorkroomPage> {
           color: AppColors.warning,
           fontSize: 23,
           note:
-              'Dana ${formatRupiah(amount)} ditahan aman di escrow. Segera '
+              'Dana ${formatRupiah(amount)} ditahan aman sampai pekerjaan selesai. Segera '
               'serahkan hasil pengerjaan sebelum deadline.',
         ),
         SakuCard(

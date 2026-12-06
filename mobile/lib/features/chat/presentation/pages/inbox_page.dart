@@ -41,16 +41,10 @@ class _InboxPageState extends State<InboxPage> {
   bool _loading = false;
   bool _initialized = false;
   Timer? _pollTimer;
-  Timer? _clockTimer;
-  String _liveClock = formatClockSeconds(DateTime.now());
 
   @override
   void initState() {
     super.initState();
-    _clockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (!mounted) return;
-      setState(() => _liveClock = formatClockSeconds(DateTime.now()));
-    });
   }
 
   @override
@@ -67,7 +61,6 @@ class _InboxPageState extends State<InboxPage> {
 
   @override
   void dispose() {
-    _clockTimer?.cancel();
     _pollTimer?.cancel();
     super.dispose();
   }
@@ -192,7 +185,7 @@ class _InboxPageState extends State<InboxPage> {
               latest.namaLawanTransaksi!.trim().isNotEmpty)
           ? latest.namaLawanTransaksi!.trim()
           : 'Pengguna SakuSkill';
-      final roleLabel = latest.peranLawanTransaksi ?? 'Transaksi Escrow';
+      final roleLabel = latest.peranLawanTransaksi ?? 'Pesanan Jasa';
 
       var totalMessages = 0;
       for (final o in orders) {
@@ -297,54 +290,18 @@ class _InboxPageState extends State<InboxPage> {
       backgroundColor: AppColors.canvasLight,
       body: SafeArea(
         bottom: false,
+        // Tarik daftar ke bawah untuk menyegarkan (pengganti tombol refresh).
         child: RefreshIndicator(
+          color: AppColors.primary,
           onRefresh: _loadConversations,
           child: ListView(
+            // Tetap bisa ditarik walau daftar chat pendek.
+            physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 116),
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const PageHeader(
-                          'Pesan & Diskusi',
-                          subtitle: 'Diskusi lancar, kolaborasi lebih dekat.',
-                        ),
-                        const SizedBox(height: 4),
-                        Row(
-                          children: [
-                            Container(
-                              width: 7,
-                              height: 7,
-                              decoration: const BoxDecoration(
-                                color: AppColors.primary,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              'Sinkronisasi Realtime · $_liveClock',
-                              style: const TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.primary,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Segarkan daftar chat',
-                    onPressed: _loading ? null : () => _loadConversations(),
-                    icon: const Icon(Icons.refresh, color: AppColors.primary),
-                  ),
-                ],
+              const PageHeader(
+                'Pesan & Diskusi',
+                subtitle: 'Tarik ke bawah untuk memperbarui daftar chat.',
               ),
               const SizedBox(height: 16),
               SingleChildScrollView(
@@ -360,7 +317,7 @@ class _InboxPageState extends State<InboxPage> {
                     FilterChipPill(
                       key: const Key('inbox-escrow'),
                       label:
-                          'Pesanan Escrow (${count(ConversationKind.escrow)})',
+                          'Pesanan Jasa (${count(ConversationKind.escrow)})',
                       selected: _filter == ConversationKind.escrow,
                       onTap: () =>
                           setState(() => _filter = ConversationKind.escrow),

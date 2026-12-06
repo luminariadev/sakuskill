@@ -211,7 +211,7 @@ class _RegisterPageState extends State<RegisterPage> {
             value: _agree,
             onChanged: (v) => setState(() => _agree = v),
             label:
-                'Saya menyetujui Ketentuan Layanan Rekening Bersama Escrow & '
+                'Saya menyetujui Ketentuan Layanan Rekening Bersama & '
                 'Sistem Transaksi SakuSkill.',
             color: _submitted && !_agree
                 ? AppColors.danger

@@ -91,7 +91,7 @@ class AccountFinanceStore extends ChangeNotifier {
       return List.unmodifiable([
         ..._withdrawals,
         const WalletMutation(
-          title: 'Dana Escrow Masuk',
+          title: 'Dana Masuk',
           amountLabel: '+Rp 50.000',
           note: 'Spanduk Berkah Cibiru · Hari ini',
           incoming: true,
@@ -152,7 +152,7 @@ class AccountFinanceStore extends ChangeNotifier {
       if (o.statusKode.toLowerCase() == 'completed') {
         mutations.add(
           WalletMutation(
-            title: 'Dana Escrow Dilepas',
+            title: 'Dana Diteruskan ke Penyedia',
             amountLabel: '+${formatRupiah(o.harga)}',
             note: '${o.judulLayanan} · ${o.kodePesanan}',
             incoming: true,
@@ -165,7 +165,7 @@ class AccountFinanceStore extends ChangeNotifier {
           o.statusKode.toLowerCase() == 'completed') {
         mutations.add(
           WalletMutation(
-            title: 'Pembayaran Escrow (Simulasi)',
+            title: 'Pembayaran Pesanan (Simulasi)',
             amountLabel: '-${formatRupiah(o.harga)}',
             note: '${o.judulLayanan} · ${o.kodePesanan}',
           ),

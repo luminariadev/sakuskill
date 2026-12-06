@@ -71,7 +71,7 @@ class EscrowRemoteDataSource {
     if (body is! JsonMap || body['success'] != true) {
       throw EscrowException(
         (body is JsonMap ? body['message'] as String? : null) ??
-            'Format respons tidak sesuai kontrak API',
+            'Terjadi gangguan di server. Coba lagi nanti.',
       );
     }
     return body;

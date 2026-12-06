@@ -54,7 +54,7 @@ class DiscoveryRemoteDataSource {
 
     final body = jsonDecode(utf8.decode(response.bodyBytes));
     if (body is! Map<String, dynamic> || body['success'] != true) {
-      throw const DiscoveryException('Format respons tidak sesuai kontrak API');
+      throw const DiscoveryException('Terjadi gangguan di server. Coba lagi nanti.');
     }
 
     final data = body['data'];

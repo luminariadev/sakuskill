@@ -256,7 +256,7 @@ class EscrowSecurityBanner extends StatelessWidget {
                   ),
                 ),
                 child: const Text(
-                  'ESCROW TERPROTEKSI',
+                  'PEMBAYARAN AMAN',
                   style: TextStyle(
                     fontSize: 9.5,
                     letterSpacing: 0.7,
@@ -268,7 +268,7 @@ class EscrowSecurityBanner extends StatelessWidget {
             ],
           ),
           const Text(
-            'Dana Aman Rekening Bersama Escrow',
+            'Dana Aman di Rekening Bersama',
             style: TextStyle(
               fontSize: 16,
               height: 22 / 16,

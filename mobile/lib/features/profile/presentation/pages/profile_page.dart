@@ -255,7 +255,7 @@ class _ProfilePageState extends State<ProfilePage> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           const Text(
-                            'Saldo Escrow',
+                            'Saldo',
                             style: TextStyle(
                               fontSize: 12,
                               color: AppColors.textSecondary,
@@ -346,7 +346,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 const Divider(height: 1, indent: 56),
                 _buildMenuItem(
                   icon: Icons.account_balance_wallet_outlined,
-                  title: 'Dompet & Transaksi Escrow',
+                  title: 'Dompet & Riwayat Transaksi',
                   subtitle: 'Riwayat pembayaran aman dan pencairan saldo',
                   onTap: () => Navigator.of(context).pushNamed(AppRoutes.wallet),
                 ),
@@ -374,7 +374,7 @@ class _ProfilePageState extends State<ProfilePage> {
           const SizedBox(height: 12),
           const Center(
             child: Text(
-              'SakuSkill v1.0.0 · Platform Escrow Mahasiswa Kampus',
+              'SakuSkill v1.0.0 · Marketplace Jasa Mahasiswa',
               style: TextStyle(
                 fontSize: 11,
                 color: AppColors.textMuted,

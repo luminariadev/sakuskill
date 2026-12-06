@@ -20,4 +20,23 @@ void main() {
     expect(input.height, lessThan(80));
     expect(input.bottom, greaterThan(860 - 90)); // di dasar layar
   });
+
+  testWidgets('Tab Chat: tanpa tombol refresh & tanpa label sinkronisasi',
+      (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(SakuSkillApp(
+      dependencies: AppDependencies.offline(),
+      initialRoute: AppRoutes.shell,
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('nav-chat')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Pesan & Diskusi'), findsOneWidget);
+    expect(find.byIcon(Icons.refresh), findsNothing);
+    expect(find.textContaining('Sinkronisasi'), findsNothing);
+    expect(find.byType(RefreshIndicator), findsOneWidget);
+  });
 }

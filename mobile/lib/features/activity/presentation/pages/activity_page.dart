@@ -33,17 +33,11 @@ class _ActivityPageState extends State<ActivityPage> {
   List<EscrowOrderModel> _customerOrders = const [];
   List<EscrowOrderModel> _providerOrders = const [];
   List<BarterAgreementModel> _liveBarters = const [];
-  Timer? _clockTimer;
   Timer? _pollTimer;
-  String _liveClock = formatClockSeconds(DateTime.now());
 
   @override
   void initState() {
     super.initState();
-    _clockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (!mounted) return;
-      setState(() => _liveClock = formatClockSeconds(DateTime.now()));
-    });
   }
 
   @override
@@ -60,7 +54,6 @@ class _ActivityPageState extends State<ActivityPage> {
 
   @override
   void dispose() {
-    _clockTimer?.cancel();
     _pollTimer?.cancel();
     super.dispose();
   }
@@ -166,27 +159,6 @@ class _ActivityPageState extends State<ActivityPage> {
         subtitle:
             'Kelola pesanan jasa, pengerjaan proyek, dan barter di satu tempat.',
       ),
-      Row(
-        children: [
-          Container(
-            width: 7,
-            height: 7,
-            decoration: const BoxDecoration(
-              color: AppColors.primary,
-              shape: BoxShape.circle,
-            ),
-          ),
-          const SizedBox(width: 6),
-          Text(
-            'Sinkronisasi Realtime · $_liveClock',
-            style: const TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: AppColors.primary,
-            ),
-          ),
-        ],
-      ),
       ListenableBuilder(
         listenable: AccountFinanceStore.instance,
         builder: (context, _) {
@@ -202,7 +174,7 @@ class _ActivityPageState extends State<ActivityPage> {
       Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          const SectionLabel('PESANAN JASA · ESCROW'),
+          const SectionLabel('PESANAN JASA'),
           GestureDetector(
             onTap: _loadingOrders ? null : _loadOrders,
             child: Text(
@@ -238,7 +210,7 @@ class _ActivityPageState extends State<ActivityPage> {
       ] else
         const SakuCard(
           child: Text(
-            'Belum ada pesanan jasa atau transaksi escrow aktif saat ini.',
+            'Belum ada pesanan jasa yang sedang berjalan.',
             style: TextStyle(
               fontSize: 13,
               color: AppColors.textSecondary,
@@ -368,7 +340,7 @@ class _ActivityPageState extends State<ActivityPage> {
       }
       return asProvider
           ? 'Menunggu Pembayaran Pelanggan'
-          : 'Bayar Sekarang (Escrow)';
+          : 'Bayar Sekarang';
     }
     if (s == 'cancelled' || s == 'rejected') {
       return 'Lihat Riwayat Pesanan';
@@ -633,8 +605,8 @@ class _LiveOrderCard extends StatelessWidget {
 
     if (s == 'accepted' || s == 'disepakati') {
       return asProvider
-          ? 'Menunggu pelanggan menyelesaikan pembayaran Escrow'
-          : 'Kesepakatan disetujui · Lanjutkan pembayaran Escrow';
+          ? 'Menunggu pelanggan menyelesaikan pembayaran'
+          : 'Kesepakatan disetujui · Lanjutkan pembayaran';
     }
 
     return asProvider
@@ -785,7 +757,7 @@ class WalletSummaryCard extends StatelessWidget {
                     spacing: 2,
                     children: [
                       const Text(
-                        'Dana Ditahan Escrow',
+                        'Dana Ditahan',
                         style: TextStyle(
                           fontSize: 10,
                           color: AppColors.textMuted,

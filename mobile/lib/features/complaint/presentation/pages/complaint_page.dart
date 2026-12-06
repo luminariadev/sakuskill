@@ -215,7 +215,7 @@ class _ComplaintPageState extends State<ComplaintPage> {
       headerSubtitle = '${order.kodePesanan} · $partner';
       bannerText =
           'Mengajukan komplain akan membekukan dana transaksi ${formatRupiah(order.harga)} '
-          'di rekening escrow untuk dimediasi Admin SakuSkill.';
+          'di rekening bersama untuk dimediasi Admin SakuSkill.';
       targetType = 'Pesanan';
       targetId = order.orderId;
     } else if (barter != null) {
@@ -236,7 +236,7 @@ class _ComplaintPageState extends State<ComplaintPage> {
       headerSubtitle = '${DemoData.order.code} · ${DemoData.order.client.split(' ').first}';
       bannerText =
           'Mengajukan komplain akan membekukan dana transaksi $amount di '
-          'rekening escrow dan perkara akan dimediasi oleh tim Admin SakuSkill.';
+          'rekening bersama dan perkara akan dimediasi oleh tim Admin SakuSkill.';
       targetType = 'Pesanan';
       targetId = null;
     }

@@ -42,7 +42,7 @@ void main() {
     expect(find.text('Salma Nur Oktavia'), findsOneWidget);
     expect(find.text('salma@gmail.com'), findsOneWidget);
     expect(find.text('KTM Terverifikasi · UIN Sunan Gunung Djati Bandung'), findsOneWidget);
-    expect(find.text('Saldo Escrow'), findsOneWidget);
+    expect(find.text('Saldo'), findsOneWidget);
     expect(find.text('Lengkapi & Edit Profil'), findsOneWidget);
     expect(find.text('Kelola Jasa Saya'), findsOneWidget);
     expect(find.text('Riwayat Smart Barter'), findsOneWidget);

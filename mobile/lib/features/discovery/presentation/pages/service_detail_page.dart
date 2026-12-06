@@ -250,7 +250,7 @@ class _ServiceClayHero extends StatelessWidget {
         ? 'Kebutuhan Proyek'
         : !listing.offerType.acceptsPayment
             ? 'Smart Barter Rp 0'
-            : 'Escrow Terproteksi';
+            : 'Pembayaran Aman';
     final d = listing.distanceMeters;
 
     return Container(

@@ -37,8 +37,6 @@ class _OrderChatPageState extends State<OrderChatPage> {
   bool _sendingMessage = false;
   bool _initialized = false;
   Timer? _pollTimer;
-  Timer? _clockTimer;
-  String _liveClock = formatClockSeconds(DateTime.now());
   final _input = TextEditingController();
 
   EscrowOrderModel? _resolveOrder(BuildContext context) {
@@ -51,10 +49,6 @@ class _OrderChatPageState extends State<OrderChatPage> {
   @override
   void initState() {
     super.initState();
-    _clockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (!mounted) return;
-      setState(() => _liveClock = formatClockSeconds(DateTime.now()));
-    });
   }
 
   @override
@@ -98,7 +92,6 @@ class _OrderChatPageState extends State<OrderChatPage> {
 
   @override
   void dispose() {
-    _clockTimer?.cancel();
     _pollTimer?.cancel();
     _input.dispose();
     super.dispose();
@@ -175,7 +168,7 @@ class _OrderChatPageState extends State<OrderChatPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: const Text(
-            'Pesanan disetujui! Klien kini dapat melakukan pembayaran ke Escrow.',
+            'Pesanan disetujui! Pelanggan kini dapat melakukan pembayaran.',
           ),
           backgroundColor: Colors.green.shade700,
         ),
@@ -384,7 +377,7 @@ class _OrderChatPageState extends State<OrderChatPage> {
     if (currentOrder == null || currentOrder.orderId.isEmpty) {
       return SakuButton(
         key: const Key('chat-agree'),
-        label: 'Setujui & Lanjut Pembayaran Escrow',
+        label: 'Setujui & Lanjut ke Pembayaran',
         onPressed: () => _proceedToPayment(currentOrder),
       );
     }
@@ -413,7 +406,7 @@ class _OrderChatPageState extends State<OrderChatPage> {
           else
             const InfoBox(
               text:
-                  'Menunggu penyedia jasa menyetujui pesanan sebelum pembayaran escrow dibuka.',
+                  'Menunggu penyedia jasa menyetujui pesanan sebelum Anda bisa membayar.',
               tone: SakuTone.neutral,
               fontWeight: FontWeight.w500,
             ),
@@ -438,7 +431,7 @@ class _OrderChatPageState extends State<OrderChatPage> {
       if (isProvider) {
         return const InfoBox(
           text:
-              'Pesanan sudah disepakati! Menunggu pelanggan membayar & mengunci dana ke Rekening Bersama Escrow.',
+              'Pesanan sudah disepakati! Menunggu pelanggan melakukan pembayaran.',
           tone: SakuTone.escrow,
           fontWeight: FontWeight.w500,
         );
@@ -449,7 +442,7 @@ class _OrderChatPageState extends State<OrderChatPage> {
         children: [
           SakuButton(
             key: const Key('chat-agree'),
-            label: 'Bayar & Kunci Dana di Escrow',
+            label: 'Bayar Sekarang',
             onPressed: () => _proceedToPayment(currentOrder),
           ),
           OutlinedButton(
@@ -544,33 +537,6 @@ class _OrderChatPageState extends State<OrderChatPage> {
       ),
       children: [
         PageHeader(providerName),
-        Row(
-          children: [
-            Container(
-              width: 8,
-              height: 8,
-              decoration: const BoxDecoration(
-                color: AppColors.primary,
-                shape: BoxShape.circle,
-              ),
-            ),
-            const SizedBox(width: 6),
-            // Flexible: di layar sempit teks dipotong, bukan meluber.
-            Flexible(
-              child: Text(
-                'Online · Sinkronisasi Realtime $_liveClock',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 11,
-                  height: 15 / 11,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.primary,
-                ),
-              ),
-            ),
-          ],
-        ),
         InfoBox(
           tone: SakuTone.escrow,
           padding: const EdgeInsets.all(14),

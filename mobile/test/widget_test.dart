@@ -144,7 +144,7 @@ void main() {
 
     await tapAndSettle(tester, find.byKey(const Key('nav-activity')));
     expect(find.text('Aktivitas Saya'), findsOneWidget);
-    expect(find.textContaining('Belum ada pesanan jasa atau transaksi escrow aktif saat ini.'), findsOneWidget);
+    expect(find.textContaining('Belum ada pesanan jasa yang sedang berjalan.'), findsOneWidget);
   });
 
   testWidgets('Halaman pencarian memfilter berdasarkan kata kunci',

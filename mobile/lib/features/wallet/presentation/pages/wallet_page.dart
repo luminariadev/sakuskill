@@ -266,7 +266,7 @@ class _WalletPageState extends State<WalletPage> {
           children: [
             const PageHeader(
               'Dompet SakuSkill',
-              subtitle: 'Pantau saldo pendapatan, escrow, dan penarikan dana',
+              subtitle: 'Pantau saldo, dana yang ditahan, dan penarikan dana',
             ),
             _WalletHeroCard(
               available: available,
@@ -681,7 +681,7 @@ class _WalletHeroCard extends StatelessWidget {
                     children: [
                       Expanded(
                         child: _HeroMetricTile(
-                          label: 'Dana Ditahan Escrow',
+                          label: 'Dana Ditahan',
                           value: formatRupiah(escrowHeld),
                         ),
                       ),

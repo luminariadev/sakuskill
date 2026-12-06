@@ -41,7 +41,7 @@ abstract final class DemoData {
       contextLabel: 'PESANAN #SK-091 (SPANDUK)',
       kind: ConversationKind.escrow,
       lastMessage:
-          'Baik Mbak Salma, saya setuju spanduk 3×1 m. Saya langsung proses escrow ya.',
+          'Baik Mbak Salma, saya setuju spanduk 3×1 m. Saya langsung proses pembayarannya ya.',
       time: '10:15',
       unread: 1,
     ),

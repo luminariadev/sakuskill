@@ -34,17 +34,11 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
   bool _isDemoFallback = false;
   bool? _extensionApproved;
   bool _submittingAction = false;
-  Timer? _clockTimer;
   Timer? _pollTimer;
-  String _liveClock = formatClockSeconds(DateTime.now());
 
   @override
   void initState() {
     super.initState();
-    _clockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (!mounted) return;
-      setState(() => _liveClock = formatClockSeconds(DateTime.now()));
-    });
   }
 
   @override
@@ -64,7 +58,6 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
 
   @override
   void dispose() {
-    _clockTimer?.cancel();
     _pollTimer?.cancel();
     super.dispose();
   }
@@ -272,7 +265,7 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
       lines.add('✓ Lampiran: ${currentOrder.lampiranKlien!.trim()}');
     }
     if (lines.isEmpty) {
-      lines.add('✓ Pesanan terverifikasi melalui SakuSkill Escrow');
+      lines.add('✓ Pesanan terverifikasi SakuSkill');
     }
     return lines;
   }
@@ -335,31 +328,10 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
             color: AppColors.textSecondary,
           ),
         ),
-        Row(
-          children: [
-            Container(
-              width: 7,
-              height: 7,
-              decoration: const BoxDecoration(
-                color: AppColors.primary,
-                shape: BoxShape.circle,
-              ),
-            ),
-            const SizedBox(width: 6),
-            Text(
-              'Sinkronisasi Realtime · $_liveClock',
-              style: const TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: AppColors.primary,
-              ),
-            ),
-          ],
-        ),
         if (_isDemoFallback)
           const InfoBox(
             text:
-                'MODE DEMO: Server tidak terjangkau, menampilkan data simulasi lokal.',
+                'Koneksi terputus. Menampilkan data contoh sementara.',
             tone: SakuTone.warning,
             fontWeight: FontWeight.w600,
           ),
@@ -404,7 +376,7 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
                 isCancelled
                     ? 'Status pesanan: DIBATALKAN. Seluruh dana sebesar ${formatRupiah(amount)} telah dikembalikan ke Dompet SakuSkill.'
                     : (statusKode == 'accepted' && isPaid
-                        ? 'Dana ${formatRupiah(amount)} telah diamankan di Escrow (Simulasi). Penyedia jasa kini dapat menekan tombol Mulai Kerjakan.'
+                        ? 'Dana ${formatRupiah(amount)} telah disimpan aman (Simulasi). Penyedia jasa kini dapat menekan tombol Mulai Kerjakan.'
                         : 'Status pesanan: $statusPesanan. Dana ${formatRupiah(amount)} berstatus $statusEscrow.'),
                 style: const TextStyle(
                   fontSize: 13,
@@ -448,7 +420,7 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
           if (statusKode == 'accepted' && !isPaid) ...[
             if (showCustomerActions)
               SakuButton(
-                label: 'Lanjut Pembayaran Escrow (${formatRupiah(amount)})',
+                label: 'Lanjut ke Pembayaran (${formatRupiah(amount)})',
                 onPressed: () => Navigator.of(context).pushNamed(
                   AppRoutes.payment,
                   arguments: currentOrder,
@@ -457,7 +429,7 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
             if (!AppConfig.useMockData && isProviderRole)
               const InfoBox(
                 text:
-                    'Menunggu pelanggan melunasi pembayaran ke Rekening Escrow sebelum pengerjaan dimulai.',
+                    'Menunggu pelanggan melunasi pembayaran sebelum pengerjaan dimulai.',
                 tone: SakuTone.escrow,
                 fontWeight: FontWeight.w500,
               ),
@@ -476,7 +448,7 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
             if (!AppConfig.useMockData && !isProviderRole)
               const InfoBox(
                 text:
-                    'Pembayaran Anda sudah aman di Escrow. Menunggu penyedia jasa menekan Mulai Kerjakan.',
+                    'Pembayaran Anda sudah aman. Menunggu penyedia jasa mulai mengerjakan.',
                 tone: SakuTone.success,
                 fontWeight: FontWeight.w500,
               ),
@@ -565,7 +537,7 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
             remaining: remaining,
             showDays: true,
             note:
-                'Jaminan Escrow: Jika penyedia terlambat tanpa konfirmasi, Anda '
+                'Jaminan Uang Kembali: Jika penyedia terlambat tanpa konfirmasi, Anda '
                 'berhak membatalkan dan menarik dana kembali.',
           ),
         if (currentOrder != null &&
@@ -655,7 +627,7 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
           ),
         ),
         SakuButton(
-          label: 'Rincian Dana Escrow (${formatRupiah(amount)})',
+          label: 'Rincian Dana (${formatRupiah(amount)})',
           variant: SakuButtonVariant.outline,
           onPressed: () => Navigator.of(context).pushNamed(AppRoutes.wallet),
         ),
