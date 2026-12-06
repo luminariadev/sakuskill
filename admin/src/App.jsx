@@ -134,7 +134,7 @@ export function AppContent() {
   const openReportCount = reports.filter((r) => r.status_penanganan !== 'Selesai').length;
 
   const titles = {
-    dashboard: 'Dasbor Operasional Kampus',
+    dashboard: 'Dasbor Operasional',
     users: 'Pengguna & Verifikasi Identitas',
     services: 'Moderasi Layanan & Anti-Joki',
     disputes: 'Sidang Mediasi & Arbitrase',
@@ -152,7 +152,7 @@ export function AppContent() {
   ];
 
   return (
-    <div className="min-h-screen flex">
+    <div className="min-h-screen flex overflow-x-hidden">
       <Sidebar
         activeTab={activeTab}
         setActiveTab={setActiveTab}
@@ -173,10 +173,11 @@ export function AppContent() {
           {mobileTabs.map((t) => (
             <button
               key={t.id}
+              type="button"
               onClick={() => setActiveTab(t.id)}
-              className={`px-3.5 py-2 rounded-xl text-xs font-bold transition shrink-0 ${
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 ${
                 activeTab === t.id
-                  ? 'clay-btn-primary'
+                  ? 'clay-btn-primary text-white'
                   : 'clay-tile text-[#475569]'
               }`}
             >
@@ -185,7 +186,7 @@ export function AppContent() {
           ))}
         </div>
 
-        <main className="flex-1 px-6 py-5 overflow-y-auto">
+        <main className="flex-1 px-6 py-5 min-w-0">
           <div className="max-w-7xl mx-auto">
             {syncError && (
               <div className="mb-4 px-4 py-2.5 rounded-2xl bg-[#FEF2F2] border border-[#FECACA] text-xs font-semibold text-[#DC2626] flex items-center justify-between gap-3">

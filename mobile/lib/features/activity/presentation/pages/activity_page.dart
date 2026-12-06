@@ -711,9 +711,11 @@ class WalletSummaryCard extends StatelessWidget {
                   color: AppColors.primary.withValues(alpha: 0.2),
                   borderRadius: AppRadius.pillBr,
                 ),
-                child: const Text(
-                  'TERVERIFIKASI',
-                  style: TextStyle(
+                child: Text(
+                  AuthSession.instance.verificationStatus == 'Terverifikasi'
+                      ? 'TERVERIFIKASI'
+                      : 'DOMPET AKTIF',
+                  style: const TextStyle(
                     fontSize: 9,
                     letterSpacing: 0.6,
                     fontWeight: FontWeight.w700,

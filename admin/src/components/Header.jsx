@@ -3,8 +3,8 @@ import { RefreshCw, ShieldCheck, ChevronRight } from 'lucide-react';
 
 export function Header({ currentTitle, onRefresh, isRefreshing, lastSyncedAt }) {
   return (
-    <header className="px-6 pt-4 pb-1 sticky top-0 z-30">
-      <div className="glass-panel rounded-2xl px-6 h-16 flex items-center justify-between gap-4">
+    <header className="px-6 pt-4 pb-2 sticky top-0 z-40">
+      <div className="bg-white/95 backdrop-blur-md border border-[#E6EFEA] shadow-clay-sm rounded-2xl px-6 h-16 flex items-center justify-between gap-4">
         <div className="flex items-center gap-2 text-sm min-w-0">
           <span className="text-[#64748B] font-semibold shrink-0">Portal Admin</span>
           <ChevronRight className="w-3.5 h-3.5 text-[#94A3B8] shrink-0" />

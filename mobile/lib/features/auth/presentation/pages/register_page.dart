@@ -244,13 +244,20 @@ class _RegisterPageState extends State<RegisterPage> {
                   Expanded(
                     child: ChoiceChip(
                       key: const Key('register-category-umum'),
-                      label: const Center(child: Text('Umum / Non-Mahasiswa')),
+                      label: const Center(child: Text('Umum')),
                       selected: _userCategory == 'Umum',
                       onSelected: (_) =>
                           setState(() => _userCategory = 'Umum'),
                     ),
                   ),
                 ],
+              ),
+              const Text(
+                'Pilih Umum jika Anda bukan mahasiswa atau pendaftar umum.',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  color: AppColors.textSecondary,
+                ),
               ),
             ],
           ),

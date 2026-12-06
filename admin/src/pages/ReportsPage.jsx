@@ -71,14 +71,15 @@ export function ReportsPage({ reports = [], onResolveReport }) {
         </p>
       </div>
 
-      <div className="flex items-center gap-1.5 p-1.5 rounded-2xl clay-tile w-fit overflow-x-auto">
+      <div className="flex flex-wrap items-center gap-1.5 p-1.5 rounded-2xl clay-tile w-fit">
         {filters.map((f) => (
           <button
             key={f.id}
+            type="button"
             onClick={() => setActiveFilter(f.id)}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition shrink-0 ${
+            className={`px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 ${
               activeFilter === f.id
-                ? 'clay-btn-primary'
+                ? 'clay-btn-primary text-white'
                 : 'text-[#64748B] hover:text-[#0F172A] hover:bg-[#F0F4F2]'
             }`}
           >

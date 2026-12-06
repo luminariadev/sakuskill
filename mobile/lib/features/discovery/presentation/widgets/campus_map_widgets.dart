@@ -191,7 +191,7 @@ class CampusMapLabel extends StatelessWidget {
     return const IgnorePointer(
       child: Center(
         child: Text(
-          'UIN SUNAN GUNUNG DJATI',
+          'AREA SEKITAR ANDA',
           style: TextStyle(
             fontSize: 10,
             height: 14 / 10,

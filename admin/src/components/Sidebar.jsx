@@ -92,16 +92,17 @@ export function Sidebar({
                 return (
                   <button
                     key={item.id}
+                    type="button"
                     onClick={() => setActiveTab(item.id)}
-                    className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-[13px] font-semibold transition group ${
+                    className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-[13px] font-semibold group ${
                       isActive
-                        ? 'clay-btn-primary'
-                        : 'text-[#475569] hover:text-[#0F172A] hover:bg-white/75'
+                        ? 'clay-btn-primary text-white'
+                        : 'text-[#475569] hover:text-[#0F172A] hover:bg-white/80'
                     }`}
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <Icon
-                        className={`w-4 h-4 shrink-0 transition ${
+                        className={`w-4 h-4 shrink-0 ${
                           isActive ? 'text-white' : 'text-[#64748B] group-hover:text-[#059669]'
                         }`}
                       />

@@ -262,7 +262,7 @@ class AdminService {
     return {
       kpi: {
         pengguna_terverifikasi: {
-          label: 'Total Mahasiswa Terdaftar',
+          label: 'Total Pengguna Terdaftar',
           value: Number(userStats.total || 0),
           subtext: `${Number(userStats.terverifikasi || 0)} terverifikasi · ${Number(userStats.belum_terverifikasi || 0)} menunggu`,
           trend: Number(userStats.total || 0) > 0 ? 'up' : 'neutral',
@@ -870,7 +870,7 @@ class AdminService {
       };
 
       const chosen = verdictMapping[verdictType] || verdictMapping.SPLIT_50_50;
-      const reasonText = (considerationNotes || 'Putusan arbitrase administrator kampus').trim();
+      const reasonText = (considerationNotes || 'Putusan mediasi administrator').trim();
 
       if (orderRow) {
         await client.query(
@@ -1150,7 +1150,7 @@ class AdminService {
           code === 'in_progress' ||
           code === 'completion_requested'
         ) {
-          statusEscrow = 'Ditahan Simulasi (Escrow)';
+          statusEscrow = 'Ditahan Escrow';
           heldTotal += nominalNum;
         } else {
           statusEscrow = o.payment_status_label || 'Tercatat';
@@ -1178,7 +1178,7 @@ class AdminService {
     const barterItems = bartersRes.rows.map((b) => ({
       id: shortCode('BTR', b.barter_id),
       raw_id: b.barter_id,
-      jenis: 'Smart Barter Rp 0',
+      jenis: 'Smart Barter',
       judul: b.deskripsi_jasa_penerima,
       pihak: `${b.pengaju_nama} ↔ ${b.penerima_nama}`,
       nominal: 'Rp 0 (Barter)',
@@ -1200,7 +1200,7 @@ class AdminService {
       saldo_dilepas_angka: releasedTotal,
       jumlah_order: orderItems.length,
       jumlah_barter: barterItems.length,
-      badge_status: '100% LIVE · SIMULASI ESCROW & BARTER',
+      badge_status: 'ESCROW & SMART BARTER',
       transaksi,
     };
   }

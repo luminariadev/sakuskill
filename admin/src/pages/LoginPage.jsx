@@ -30,10 +30,10 @@ export function LoginPage() {
             <Sparkles className="w-7 h-7 text-white" />
           </div>
           <h1 className="text-2xl font-extrabold text-[#0F172A] tracking-tight">
-            Portal Admin sakuskill.
+            Portal Admin SakuSkill
           </h1>
           <p className="text-xs text-[#64748B] mt-1.5 leading-relaxed">
-            Kendali operasional real-time, moderasi anti-joki, dan arbitrase kampus
+            Kendali operasional, moderasi layanan, dan mediasi transaksi
           </p>
         </div>
 

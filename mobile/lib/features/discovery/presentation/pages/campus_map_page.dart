@@ -181,9 +181,15 @@ class _CampusMapPageState extends State<CampusMapPage> {
                       ),
                   ],
                 ),
-                const Padding(
-                  padding: EdgeInsets.only(bottom: 2),
-                  child: SimpleAttributionWidget(
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    16,
+                    0,
+                    16,
+                    MediaQuery.paddingOf(context).bottom +
+                        (selected != null ? 218 : 14),
+                  ),
+                  child: const SimpleAttributionWidget(
                     source: Text(
                       AppConfig.mapAttribution,
                       style: TextStyle(fontSize: 9.5),
