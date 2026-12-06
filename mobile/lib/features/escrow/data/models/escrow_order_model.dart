@@ -1,3 +1,5 @@
+import '../../../auth/data/auth_session.dart';
+
 class OrderTimeExtensionModel {
   const OrderTimeExtensionModel({
     required this.extensionId,
@@ -172,7 +174,17 @@ class EscrowOrderModel {
     }
   }
 
-  factory EscrowOrderModel.fromJson(Map<String, dynamic> json) {
+  /// [currentUserId] menentukan siapa lawan transaksi bila backend tidak
+  /// mengirim `lawan_transaksi` (daftar `GET /orders` hanya memberi
+  /// `nama_pelanggan` & `nama_penyedia`). Default: pengguna sesi aktif.
+  factory EscrowOrderModel.fromJson(
+    Map<String, dynamic> json, {
+    String? currentUserId,
+  }) {
+    final myId = (currentUserId ?? AuthSession.instance.userId)?.trim().toLowerCase();
+    final iAmProvider = myId != null &&
+        myId.isNotEmpty &&
+        (json['penyedia_id'] as String?)?.trim().toLowerCase() == myId;
     final snapshotGig = json['snapshot_gig'] as Map<String, dynamic>?;
     final kesepakatan = json['kesepakatan'] as Map<String, dynamic>?;
     final lawan = json['lawan_transaksi'] as Map<String, dynamic>?;
@@ -264,11 +276,16 @@ class EscrowOrderModel {
       penyediaId: json['penyedia_id'] as String?,
       labelStepper:
           (json['label_stepper'] ?? json['status_pesanan']) as String?,
+      // Saya penyedia → lawan = pelanggan; selain itu lawan = penyedia.
       namaLawanTransaksi: (lawan?['nama'] ??
-          json['nama_penyedia'] ??
-          json['nama_pelanggan']) as String?,
+          (iAmProvider
+              ? (json['nama_pelanggan'] ?? json['nama_penyedia'])
+              : (json['nama_penyedia'] ?? json['nama_pelanggan']))) as String?,
       peranLawanTransaksi: (lawan?['peran'] ??
-          (json['nama_penyedia'] != null ? 'Penyedia Jasa' : null)) as String?,
+          (iAmProvider
+              ? (json['nama_pelanggan'] != null ? 'Pelanggan' : null)
+              : (json['nama_penyedia'] != null ? 'Penyedia Jasa' : null)))
+          as String?,
       tenggat: parsedTenggat,
       detikTersisa: computedRemaining,
       terlambatDetik: computedLateSeconds,
