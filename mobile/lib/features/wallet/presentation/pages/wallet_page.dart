@@ -137,7 +137,10 @@ class _WalletPageState extends State<WalletPage> {
             20,
             18,
             20,
-            MediaQuery.viewInsetsOf(ctx).bottom + 24,
+            // + tinggi tombol navigasi Android agar tombol tidak tertutup.
+            MediaQuery.viewInsetsOf(ctx).bottom +
+                MediaQuery.viewPaddingOf(ctx).bottom +
+                24,
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -145,11 +148,11 @@ class _WalletPageState extends State<WalletPage> {
             spacing: 14,
             children: [
               const Text(
-                'Top Up Saldo via Midtrans Sandbox',
+                'Isi Saldo',
                 style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
               ),
               const Text(
-                'Pilih nominal top up uji coba. Anda akan diarahkan ke halaman Midtrans Snap Sandbox (QRIS / Virtual Account / GoPay).',
+                'Pilih nominal. Anda akan diarahkan ke halaman pembayaran (QRIS / Virtual Account / GoPay). Uji coba, bukan uang sungguhan.',
                 style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
               ),
               Wrap(
@@ -165,7 +168,7 @@ class _WalletPageState extends State<WalletPage> {
                 ],
               ),
               SakuButton(
-                label: 'Lanjut ke Midtrans Sandbox (${formatRupiah(selectedNominal)})',
+                label: 'Lanjut ke Pembayaran (${formatRupiah(selectedNominal)})',
                 onPressed: () => Navigator.of(ctx).pop(selectedNominal),
               ),
             ],
@@ -279,8 +282,8 @@ class _WalletPageState extends State<WalletPage> {
                   child: SakuButton(
                     key: const Key('wallet-topup-midtrans'),
                     label: _toppingUp
-                        ? 'Memproses Midtrans...'
-                        : 'Top Up via Midtrans Sandbox',
+                        ? 'Memproses...'
+                        : 'Isi Saldo',
                     variant: SakuButtonVariant.outline,
                     onPressed: _toppingUp ? null : _openTopupSheet,
                   ),
@@ -303,7 +306,7 @@ class _WalletPageState extends State<WalletPage> {
                       ),
                     ),
                     const Text(
-                      'Selesaikan pembayaran di Midtrans Snap Sandbox, lalu tekan Cek Status untuk menambah saldo dompet.',
+                      'Selesaikan pembayaran di halaman pembayaran, lalu tekan Cek Status untuk menambah saldo dompet.',
                       style: TextStyle(
                         fontSize: 12,
                         color: AppColors.textSecondary,
@@ -313,7 +316,7 @@ class _WalletPageState extends State<WalletPage> {
                       children: [
                         Expanded(
                           child: SakuButton(
-                            label: 'Buka Midtrans Lagi',
+                            label: 'Buka Halaman Pembayaran',
                             variant: SakuButtonVariant.outline,
                             onPressed: () async {
                               final url = _pendingTopup?.redirectUrl ?? '';
@@ -362,7 +365,7 @@ class _WalletPageState extends State<WalletPage> {
                       SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          'Saldo awal Rp 100.000 otomatis diberikan per akun untuk uji transaksi, atau isi ulang & bayar via Midtrans Sandbox.',
+                          'Saldo awal Rp 100.000 otomatis diberikan per akun untuk uji transaksi, atau isi ulang lewat tombol Isi Saldo.',
                           style: TextStyle(
                             fontSize: 12,
                             height: 17 / 12,

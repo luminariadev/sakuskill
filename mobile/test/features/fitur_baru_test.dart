@@ -39,4 +39,25 @@ void main() {
     expect(find.textContaining('Sinkronisasi'), findsNothing);
     expect(find.byType(RefreshIndicator), findsOneWidget);
   });
+
+  testWidgets('Sheet Isi Saldo: tombol tidak tertutup tombol navigasi HP',
+      (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 1.0;
+    // Tombol navigasi Android (edge-to-edge) setinggi 120 px.
+    tester.view.viewPadding = const FakeViewPadding(bottom: 120);
+    tester.view.padding = const FakeViewPadding(bottom: 120);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(SakuSkillApp(
+      dependencies: AppDependencies.offline(),
+      initialRoute: AppRoutes.wallet,
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Isi Saldo').first);
+    await tester.pumpAndSettle();
+
+    final button = find.textContaining('Lanjut ke Pembayaran');
+    expect(button, findsOneWidget);
+    expect(tester.getRect(button).bottom, lessThanOrEqualTo(2400 - 120));
+  });
 }

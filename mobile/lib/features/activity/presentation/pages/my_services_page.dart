@@ -238,7 +238,13 @@ class _MyServicesPageState extends State<MyServicesPage> {
               child: BackdropFilter(
                 filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
                 child: Container(
-                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+                  // + tinggi tombol navigasi Android agar tombol simpan terlihat.
+                  padding: EdgeInsets.fromLTRB(
+                    20,
+                    14,
+                    20,
+                    20 + MediaQuery.viewPaddingOf(ctx).bottom,
+                  ),
                   decoration: BoxDecoration(
                     color: const Color(0xEBFFFFFF),
                     borderRadius:

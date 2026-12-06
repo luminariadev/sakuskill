@@ -157,7 +157,7 @@ class _EscrowPaymentPageState extends State<EscrowPaymentPage> {
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Sesi Midtrans dibuat, silakan cek status pembayaran.'),
+            content: Text('Halaman pembayaran dibuka. Setelah membayar, cek status di sini.'),
           ),
         );
       }
@@ -173,7 +173,7 @@ class _EscrowPaymentPageState extends State<EscrowPaymentPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Gagal membuka Midtrans Sandbox: $e'),
+          content: Text('Halaman pembayaran gagal dibuka. Coba lagi.'),
           backgroundColor: Colors.red.shade700,
         ),
       );
@@ -197,7 +197,7 @@ class _EscrowPaymentPageState extends State<EscrowPaymentPage> {
             ? currentOrder.copyWith(
                 paymentStatusKode: 'success',
                 bolehLanjutInProgress: true,
-                statusEscrow: 'Dana Ditahan (Midtrans)',
+                statusEscrow: 'Dana Ditahan',
               )
             : detailResult.data;
         unawaited(
@@ -207,7 +207,7 @@ class _EscrowPaymentPageState extends State<EscrowPaymentPage> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: const Text(
-              'Pembayaran Midtrans Sandbox terkonfirmasi! Penyedia kini bisa mulai mengerjakan.',
+              'Pembayaran berhasil! Penyedia kini bisa mulai mengerjakan.',
             ),
             backgroundColor: Colors.green.shade700,
           ),
@@ -225,7 +225,7 @@ class _EscrowPaymentPageState extends State<EscrowPaymentPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Gagal memeriksa status Midtrans: $e'),
+          content: Text('Status pembayaran gagal diperiksa. Coba lagi.'),
           backgroundColor: Colors.red.shade700,
         ),
       );
@@ -470,8 +470,8 @@ class _EscrowPaymentPageState extends State<EscrowPaymentPage> {
           },
         ),
         SelectableOption(
-          title: 'Midtrans Sandbox (QRIS / VA / GoPay)',
-          subtitle: 'Buka simulator gateway Midtrans resmi (tanpa uang asli)',
+          title: 'QRIS / Virtual Account / GoPay',
+          subtitle: 'Bayar lewat halaman pembayaran online (uji coba, tanpa uang asli)',
           selected: _method == 1,
           onTap: () => setState(() => _method = 1),
         ),
@@ -483,7 +483,7 @@ class _EscrowPaymentPageState extends State<EscrowPaymentPage> {
               spacing: 10,
               children: [
                 Text(
-                  'Sesi Midtrans Aktif · ${_pendingMidtrans!.midtransOrderId ?? ''}',
+                  'Menunggu Pembayaran · ${_pendingMidtrans!.midtransOrderId ?? ''}',
                   style: const TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
@@ -491,14 +491,14 @@ class _EscrowPaymentPageState extends State<EscrowPaymentPage> {
                   ),
                 ),
                 const Text(
-                  'Selesaikan pembayaran di Midtrans Sandbox Simulator (mis. GoPay / QRIS / BCA VA), lalu tekan Cek Status Pembayaran.',
+                  'Selesaikan pembayaran di halaman pembayaran (mis. GoPay / QRIS / BCA VA), lalu tekan Cek Status Pembayaran.',
                   style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
                 ),
                 Row(
                   children: [
                     Expanded(
                       child: SakuButton(
-                        label: 'Buka Midtrans',
+                        label: 'Buka Halaman Pembayaran',
                         variant: SakuButtonVariant.outline,
                         onPressed: _processing
                             ? null
@@ -533,9 +533,9 @@ class _EscrowPaymentPageState extends State<EscrowPaymentPage> {
           label: _processing
               ? 'Memproses Pembayaran...'
               : (_method == 1 && _pendingMidtrans != null
-                  ? 'Saya Sudah Bayar · Cek Status Midtrans'
+                  ? 'Saya Sudah Bayar · Cek Status'
                   : (_method == 1
-                      ? 'Bayar via Midtrans Sandbox ($amount)'
+                      ? 'Bayar Online ($amount)'
                       : 'Bayar dengan Saldo Dompet ($amount)')),
           onPressed: _processing ? null : () => _handlePrimaryPay(currentOrder),
         ),
