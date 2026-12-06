@@ -58,7 +58,8 @@ void main() {
     await pumpApp(tester);
 
     expect(find.text('Rp 250.000'), findsOneWidget);
-    expect(find.text('Dana Aman Rekening Bersama Escrow'), findsOneWidget);
+    // Banner promosi dari jasa yang disarankan (menggantikan banner escrow).
+    expect(find.byKey(const Key('promo-carousel')), findsOneWidget);
     expect(find.text('Temukan keahlian di sekitarmu'), findsOneWidget);
     expect(find.text('Salma Nur Oktavia'), findsOneWidget);
     expect(find.text('Rifqi Hamdani'), findsOneWidget);

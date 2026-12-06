@@ -18,6 +18,7 @@ import '../controllers/discovery_scope.dart';
 import '../widgets/discovery_filters.dart';
 import '../widgets/home_sections.dart';
 import '../widgets/market_card.dart';
+import '../widgets/promo_carousel.dart';
 import '../widgets/service_card.dart';
 
 /// Figma "5 · Beranda marketplace".
@@ -132,7 +133,12 @@ class _HomeDiscoveryPageState extends State<HomeDiscoveryPage> {
                 padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
                 sliver: SliverList.list(
                   children: [
-                    const EscrowSecurityBanner(),
+                    // Banner promosi dari jasa yang disarankan; banner
+                    // escrow hanya muncul saat belum ada jasa untuk dipromosikan.
+                    if (controller.listings.any((l) => !l.isRequest))
+                      PromoCarousel(listings: controller.listings)
+                    else
+                      const EscrowSecurityBanner(),
                     const SizedBox(height: 16),
                     const SectionTitle('Temukan keahlian di sekitarmu'),
                     if (controller.isFallback) ...[
