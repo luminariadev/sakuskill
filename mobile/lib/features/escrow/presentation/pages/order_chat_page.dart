@@ -555,13 +555,18 @@ class _OrderChatPageState extends State<OrderChatPage> {
               ),
             ),
             const SizedBox(width: 6),
-            Text(
-              'Online · Sinkronisasi Realtime $_liveClock',
-              style: const TextStyle(
-                fontSize: 11,
-                height: 15 / 11,
-                fontWeight: FontWeight.w600,
-                color: AppColors.primary,
+            // Flexible: di layar sempit teks dipotong, bukan meluber.
+            Flexible(
+              child: Text(
+                'Online · Sinkronisasi Realtime $_liveClock',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 11,
+                  height: 15 / 11,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.primary,
+                ),
               ),
             ),
           ],
