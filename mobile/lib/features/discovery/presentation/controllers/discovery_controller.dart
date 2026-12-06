@@ -82,7 +82,7 @@ class DiscoveryController extends ChangeNotifier {
     await _load();
   }
 
-  Future<void> refresh() => _load();
+  Future<void> refresh({bool silent = false}) => _load(silent: silent);
 
   void setQuery(String query) {
     if (query == _filter.query) return;
@@ -134,11 +134,13 @@ class DiscoveryController extends ChangeNotifier {
     _load();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool silent = false}) async {
     final requestId = ++_requestId;
-    _status = DiscoveryStatus.loading;
-    _errorMessage = null;
-    _notify();
+    if (!(silent && _listings.isNotEmpty)) {
+      _status = DiscoveryStatus.loading;
+      _errorMessage = null;
+      _notify();
+    }
 
     try {
       final result = await _searchNearby(_filter);

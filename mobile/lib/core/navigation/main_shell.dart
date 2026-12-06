@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
@@ -8,8 +9,10 @@ import '../../features/discovery/presentation/controllers/discovery_controller.d
 import '../../features/discovery/presentation/controllers/discovery_scope.dart';
 import '../../features/discovery/presentation/pages/campus_map_page.dart';
 import '../../features/discovery/presentation/pages/home_discovery_page.dart';
+import '../config/app_config.dart';
 import '../di/app_dependencies.dart';
 import '../motion/saku_motion.dart';
+import '../state/account_finance_store.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_dimens.dart';
 import '../widgets/saku_icon.dart';
@@ -47,10 +50,16 @@ class MainShell extends StatefulWidget {
   State<MainShell> createState() => _MainShellState();
 }
 
-class _MainShellState extends State<MainShell> {
+class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   late MainTab _tab = widget.initialTab;
   late final Set<MainTab> _visited = {widget.initialTab};
   DiscoveryController? _discovery;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
 
   @override
   void didChangeDependencies() {
@@ -60,8 +69,21 @@ class _MainShellState extends State<MainShell> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _discovery?.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && !AppConfig.useMockData && mounted) {
+      unawaited(_discovery?.refresh(silent: true));
+      unawaited(
+        AccountFinanceStore.instance.refreshLive(
+          escrowRepository: AppScope.of(context).escrowRepository,
+        ),
+      );
+    }
   }
 
   void _select(MainTab tab) {
@@ -71,6 +93,16 @@ class _MainShellState extends State<MainShell> {
       _tab = tab;
       _visited.add(tab);
     });
+    if (!AppConfig.useMockData) {
+      unawaited(
+        AccountFinanceStore.instance.refreshLive(
+          escrowRepository: AppScope.of(context).escrowRepository,
+        ),
+      );
+      if (tab == MainTab.home || tab == MainTab.explore) {
+        unawaited(_discovery?.refresh(silent: true));
+      }
+    }
   }
 
   /// Tab dibangun saat pertama kali dikunjungi (lazy) — peta & tile OSM

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/config/app_config.dart';
 import '../../../../core/di/app_dependencies.dart';
 import '../../../../core/motion/saku_motion.dart';
 import '../../../../core/navigation/app_router.dart';
@@ -212,25 +213,45 @@ class _ProfilePageState extends State<ProfilePage> {
                 const SizedBox(height: 14),
                 const Divider(height: 1),
                 const SizedBox(height: 12),
-                const Row(
-                  children: [
-                    Icon(
-                      Icons.verified_user_rounded,
-                      size: 16,
-                      color: AppColors.primary,
-                    ),
-                    SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        'KTM Terverifikasi · UIN Sunan Gunung Djati Bandung',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
-                          color: AppColors.primary,
+                ValueListenableBuilder<String?>(
+                  valueListenable: AuthSession.instance.verificationNotifier,
+                  builder: (_, status, __) {
+                    final fallback = AppConfig.useMockData
+                        ? 'Terverifikasi'
+                        : 'Belum Terverifikasi';
+                    final s = (status ?? fallback).trim();
+                    final isVerified = s == 'Terverifikasi';
+                    final isRejected = s == 'Ditolak';
+                    final color = isVerified
+                        ? AppColors.primary
+                        : (isRejected ? AppColors.danger : Colors.amber.shade800);
+                    final icon = isVerified
+                        ? Icons.verified_user_rounded
+                        : (isRejected
+                            ? Icons.gpp_bad_rounded
+                            : Icons.hourglass_top_rounded);
+                    final text = isVerified
+                        ? 'KTM Terverifikasi · UIN Sunan Gunung Djati Bandung'
+                        : (isRejected
+                            ? 'Verifikasi KTM Ditolak · Periksa data profil Anda'
+                            : 'Menunggu Verifikasi KTM oleh Admin · UIN SGD Bandung');
+                    return Row(
+                      children: [
+                        Icon(icon, size: 16, color: color),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            text,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                              color: color,
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
-                  ],
+                      ],
+                    );
+                  },
                 ),
               ],
             ),

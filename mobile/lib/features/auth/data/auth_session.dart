@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../../../core/domain/status.dart';
 import '../../../core/storage/session_store.dart' as secure;
 
 /// Menyimpan token JWT dan identitas pengguna aktif di memori sesi aplikasi,
@@ -24,7 +25,10 @@ class AuthSession {
   String? email;
   String? role;
   String? photoUrl;
+  String? verificationStatus;
   final ValueNotifier<String?> photoUrlNotifier = ValueNotifier<String?>(null);
+  final ValueNotifier<String?> verificationNotifier =
+      ValueNotifier<String?>(null);
 
   String? get userName => fullName;
   String? get userEmail => email;
@@ -46,6 +50,8 @@ class AuthSession {
       fullName = null;
       email = null;
       role = null;
+      verificationStatus = null;
+      verificationNotifier.value = null;
       _setPhoto(null);
       return;
     }
@@ -54,7 +60,35 @@ class AuthSession {
     fullName = saved.user.name.isNotEmpty ? saved.user.name : null;
     email = saved.user.email.isNotEmpty ? saved.user.email : null;
     role ??= 'Penyedia Jasa';
+    verificationStatus = saved.user.verification.apiValue;
+    verificationNotifier.value = verificationStatus;
     _setPhoto(saved.user.photoUrl);
+  }
+
+  void updateVerificationStatus(String? status) {
+    final clean =
+        (status != null && status.trim().isNotEmpty) ? status.trim() : null;
+    if (clean == null || clean == verificationStatus) return;
+    verificationStatus = clean;
+    verificationNotifier.value = clean;
+    final store = _store;
+    final token = accessToken;
+    if (store == null || token == null || token.isEmpty) return;
+    final current = store.session.value;
+    final parsed = VerificationStatus.tryParse(clean) ??
+        current?.user.verification ??
+        VerificationStatus.unverified;
+    final updatedSession = secure.AuthSession(
+      token: current?.token ?? token,
+      user: secure.SessionUser(
+        id: userId ?? current?.user.id ?? '',
+        name: fullName ?? current?.user.name ?? '',
+        email: email ?? current?.user.email ?? '',
+        verification: parsed,
+        photoUrl: photoUrl,
+      ),
+    );
+    unawaited(store.save(updatedSession).catchError((_) {}));
   }
 
   void updatePhotoUrl(String? url) {
@@ -114,14 +148,20 @@ class AuthSession {
     String? userEmail,
     String? userRole,
     String? userPhotoUrl,
+    String? userVerificationStatus,
   }) {
     accessToken = token;
     userId = id;
     fullName = name;
     email = userEmail;
     role = userRole;
+    verificationStatus = userVerificationStatus;
+    verificationNotifier.value = userVerificationStatus;
     _setPhoto(userPhotoUrl);
     if (_store != null) {
+      final parsedVerif =
+          VerificationStatus.tryParse(userVerificationStatus) ??
+              VerificationStatus.unverified;
       unawaited(
         _store!
             .save(
@@ -131,6 +171,7 @@ class AuthSession {
                   id: id ?? '',
                   name: name ?? '',
                   email: userEmail ?? '',
+                  verification: parsedVerif,
                   photoUrl: photoUrl,
                 ),
               ),
@@ -146,6 +187,8 @@ class AuthSession {
     fullName = null;
     email = null;
     role = null;
+    verificationStatus = null;
+    verificationNotifier.value = null;
     _setPhoto(null);
     if (_store != null) {
       unawaited(_store!.clear().catchError((_) {}));

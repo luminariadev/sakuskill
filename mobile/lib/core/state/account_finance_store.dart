@@ -198,6 +198,7 @@ class AccountFinanceStore extends ChangeNotifier {
         escrowRepository.fetchMyOrders(peran: 'penyedia'),
         _fetchMyListingsCount(token),
         escrowRepository.fetchWalletSummary(),
+        _syncUserProfile(token),
       ]);
 
       final custRes = results[0] as EscrowActionResult<List<EscrowOrderModel>>;
@@ -310,6 +311,36 @@ class AccountFinanceStore extends ChangeNotifier {
       }
     } catch (_) {}
     return null;
+  }
+
+  Future<void> _syncUserProfile(String token) async {
+    try {
+      final uri = Uri.parse('${AppConfig.apiBaseUrl}/users/me');
+      final res = await http
+          .get(
+            uri,
+            headers: {
+              'Authorization': 'Bearer $token',
+              'Accept': 'application/json',
+            },
+          )
+          .timeout(AppConfig.networkTimeout);
+      if (res.statusCode == 200) {
+        final decoded = jsonDecode(utf8.decode(res.bodyBytes));
+        final data = decoded is Map<String, dynamic> ? decoded['data'] : null;
+        if (data is Map<String, dynamic>) {
+          final photo =
+              (data['foto_profil'] ?? data['foto_url'] ?? '').toString().trim();
+          if (photo.isNotEmpty) {
+            AuthSession.instance.updatePhotoUrl(photo);
+          }
+          final verif = data['status_verifikasi']?.toString();
+          if (verif != null && verif.isNotEmpty) {
+            AuthSession.instance.updateVerificationStatus(verif);
+          }
+        }
+      }
+    } catch (_) {}
   }
 
   /// Memproses simulasi penarikan dana dan memperbarui riwayat mutasi serta
