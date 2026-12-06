@@ -79,23 +79,14 @@ class _RegisterPageState extends State<RegisterPage> {
     setState(() => _loading = true);
 
     try {
-      final phone = _phone.text.trim();
-      final domicile = _domicile.text.trim();
       final nim = _nim.text.trim();
       final major = _major.text.trim();
       final campus = _campus.text.trim();
-      final profileNotes = [
-        if (phone.isNotEmpty) 'WA: $phone',
-        if (_userCategory == 'Mahasiswa' && major.isNotEmpty) 'Jurusan: $major',
-        if (_userCategory == 'Mahasiswa' && nim.isNotEmpty) 'NIM: $nim',
-        if (domicile.isNotEmpty) 'Domisili: $domicile',
-      ].join(' · ');
 
       await auth.register(
         name: _name.text.trim(),
         email: _email.text.trim(),
         password: _password.text,
-        bio: profileNotes.isEmpty ? null : profileNotes,
         userCategory: _userCategory,
         nim: _userCategory == 'Mahasiswa' ? nim : null,
         major: _userCategory == 'Mahasiswa' ? major : null,

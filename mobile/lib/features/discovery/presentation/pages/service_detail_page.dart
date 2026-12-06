@@ -7,6 +7,7 @@ import '../../../../core/theme/app_dimens.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/initials_avatar.dart';
+import '../../../../core/widgets/public_profile_sheet.dart';
 import '../../../../core/widgets/saku_buttons.dart';
 import '../../../../core/widgets/saku_screen.dart';
 import '../../../../core/widgets/saku_surfaces.dart';
@@ -87,55 +88,94 @@ class ServiceDetailPage extends StatelessWidget {
           ),
         ),
         SakuCard(
-          padding: const EdgeInsets.all(14),
-          child: Row(
-            children: [
-              InitialsAvatar(
-                name: listing.providerName,
-                size: 44,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 4,
-                  children: [
-                    Row(
+          padding: EdgeInsets.zero,
+          child: InkWell(
+            onTap: () => showPublicProfileSheet(
+              context,
+              userId: listing.providerId,
+              fallbackName: listing.providerName,
+              fallbackMajor: listing.providerMajor,
+              currentListing: listing,
+            ),
+            borderRadius: BorderRadius.circular(20),
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Row(
+                children: [
+                  InitialsAvatar(
+                    name: listing.providerName,
+                    size: 44,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 4,
                       children: [
-                        Flexible(
-                          child: Text(
-                            listing.providerName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                listing.providerName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 13.5,
+                                  height: 18 / 13.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.textPrimary,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 5),
+                            const Icon(
+                              Icons.verified_rounded,
+                              size: 15,
+                              color: AppColors.primary,
+                            ),
+                          ],
+                        ),
+                        if (meta.isNotEmpty)
+                          Text(
+                            meta,
                             style: const TextStyle(
-                              fontSize: 13.5,
-                              height: 18 / 13.5,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.textPrimary,
+                              fontSize: 11,
+                              height: 15 / 11,
+                              color: AppColors.textSecondary,
                             ),
                           ),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: AppColors.primarySurface,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'Lihat Profil',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.primaryPressed,
+                          ),
                         ),
-                        const SizedBox(width: 5),
-                        const Icon(
-                          Icons.verified_rounded,
+                        SizedBox(width: 2),
+                        Icon(
+                          Icons.chevron_right_rounded,
                           size: 15,
-                          color: AppColors.primary,
+                          color: AppColors.primaryPressed,
                         ),
                       ],
                     ),
-                    if (meta.isNotEmpty)
-                      Text(
-                        meta,
-                        style: const TextStyle(
-                          fontSize: 11,
-                          height: 15 / 11,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
         const Text(
@@ -291,7 +331,7 @@ class _ServiceClayHero extends StatelessWidget {
               if (d != null)
                 _HeroGlassPill(
                   icon: Icons.location_on_outlined,
-                  label: '${compactDistance(d)} Cibiru',
+                  label: '${compactDistance(d)} dari Anda',
                   tint: AppColors.textSecondary,
                 ),
               if (listing.rating != null)

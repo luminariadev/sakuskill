@@ -16,6 +16,9 @@ class UsersRepository {
         u.nim,
         u.jurusan,
         u.asal_kampus,
+        u.tautan_portofolio,
+        COALESCE(u.keahlian_ditawarkan, ARRAY[]::TEXT[]) AS keahlian_ditawarkan,
+        COALESCE(u.keahlian_dicari, ARRAY[]::TEXT[]) AS keahlian_dicari,
         u.dibuat_pada,
         COALESCE(ROUND(AVG(r.rating)::numeric, 2), 0.00) AS rata_rata_rating,
         COUNT(r.review_id)::int AS jumlah_ulasan
@@ -45,21 +48,56 @@ class UsersRepository {
     `;
     const { rows: portfolio } = await db.query(portfolioSql, [userId]);
 
+    const listingsSql = `
+      SELECT
+        sl.listing_id,
+        sl.penyedia_id,
+        sl.skill_id,
+        sl.judul,
+        sl.deskripsi,
+        sl.harga,
+        sl.tipe_penawaran,
+        sl.deskripsi_imbalan_barter,
+        sl.status,
+        s.nama_keterampilan,
+        s.kategori
+      FROM service_listings sl
+      JOIN skills s ON s.skill_id = sl.skill_id
+      WHERE sl.penyedia_id = $1 AND sl.status = 'Aktif'
+      ORDER BY sl.dibuat_pada DESC
+      LIMIT 6;
+    `;
+    const { rows: activeListings } = await db.query(listingsSql, [userId]);
+
     return {
       ...userRows[0],
       saldo_dompet: parseFloat(userRows[0].saldo_dompet || 0),
       rata_rata_rating: parseFloat(userRows[0].rata_rata_rating),
       keterampilan: skills,
       portofolio: portfolio,
+      layanan_aktif: activeListings.map((l) => ({
+        ...l,
+        harga: l.harga !== null ? parseFloat(l.harga) : null,
+      })),
     };
   }
 
-  async updateProfile(userId, { nama, deskripsiProfil, fotoProfil, skillIds }) {
+  async updateProfile(
+    userId,
+    { nama, deskripsiProfil, fotoProfil, skillIds, keahlianDitawarkan, keahlianDicari, tautanPortofolio }
+  ) {
     const client = await db.pool.connect();
     try {
       await client.query('BEGIN');
 
-      if (nama !== undefined || deskripsiProfil !== undefined || fotoProfil !== undefined) {
+      if (
+        nama !== undefined ||
+        deskripsiProfil !== undefined ||
+        fotoProfil !== undefined ||
+        keahlianDitawarkan !== undefined ||
+        keahlianDicari !== undefined ||
+        tautanPortofolio !== undefined
+      ) {
         const fields = [];
         const values = [];
         let idx = 1;
@@ -75,6 +113,18 @@ class UsersRepository {
         if (fotoProfil !== undefined) {
           fields.push(`foto_profil = $${idx++}`);
           values.push(fotoProfil === '' || fotoProfil === null ? null : fotoProfil);
+        }
+        if (keahlianDitawarkan !== undefined) {
+          fields.push(`keahlian_ditawarkan = $${idx++}`);
+          values.push(keahlianDitawarkan);
+        }
+        if (keahlianDicari !== undefined) {
+          fields.push(`keahlian_dicari = $${idx++}`);
+          values.push(keahlianDicari);
+        }
+        if (tautanPortofolio !== undefined) {
+          fields.push(`tautan_portofolio = $${idx++}`);
+          values.push(tautanPortofolio === '' || tautanPortofolio === null ? null : tautanPortofolio);
         }
         values.push(userId);
 

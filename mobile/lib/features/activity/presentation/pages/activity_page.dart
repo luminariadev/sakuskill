@@ -12,6 +12,7 @@ import '../../../../core/theme/app_dimens.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/initials_avatar.dart';
+import '../../../../core/widgets/public_profile_sheet.dart';
 import '../../../../core/widgets/saku_buttons.dart';
 import '../../../../core/widgets/saku_surfaces.dart';
 import '../../../auth/data/auth_session.dart';
@@ -356,9 +357,9 @@ class _LiveBarterCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final myId = AuthSession.instance.userId;
-    final partnerName = myId == barter.pengajuId
-        ? barter.namaPenerima
-        : barter.namaPengaju;
+    final isPengaju = myId == barter.pengajuId;
+    final partnerName = isPengaju ? barter.namaPenerima : barter.namaPengaju;
+    final partnerId = isPengaju ? barter.penerimaId : barter.pengajuId;
 
     return SakuCard(
       child: Column(
@@ -369,13 +370,30 @@ class _LiveBarterCard extends StatelessWidget {
             'SMART BARTER · ${barter.status.toUpperCase()}',
             tone: SakuTone.barter,
           ),
-          PersonRow(
-            name: partnerName.isEmpty ? 'Mitra Barter' : partnerName,
-            subtitle:
-                '${barter.deskripsiJasaPengaju} ⇄ ${barter.deskripsiJasaPenerima}',
-            leading: InitialsAvatar(
-              name: partnerName.isEmpty ? 'Mitra' : partnerName,
-              size: 40,
+          InkWell(
+            onTap: partnerId.isEmpty
+                ? null
+                : () => showPublicProfileSheet(
+                      context,
+                      userId: partnerId,
+                      fallbackName: partnerName.isEmpty ? 'Mitra Barter' : partnerName,
+                    ),
+            borderRadius: BorderRadius.circular(12),
+            child: PersonRow(
+              name: partnerName.isEmpty ? 'Mitra Barter' : partnerName,
+              subtitle:
+                  '${barter.deskripsiJasaPengaju} ⇄ ${barter.deskripsiJasaPenerima}',
+              leading: InitialsAvatar(
+                name: partnerName.isEmpty ? 'Mitra' : partnerName,
+                size: 40,
+              ),
+              trailing: partnerId.isEmpty
+                  ? null
+                  : const Icon(
+                      Icons.chevron_right_rounded,
+                      size: 18,
+                      color: AppColors.textMuted,
+                    ),
             ),
           ),
           Wrap(
@@ -559,6 +577,26 @@ class _LiveOrderCard extends StatelessWidget {
   final VoidCallback onPrimaryTap;
   final VoidCallback onChatTap;
 
+  bool _hasEscrowFunded() {
+    final s = order.statusKode.toLowerCase();
+    if (s == 'in_progress' ||
+        s == 'completion_requested' ||
+        s == 'completed' ||
+        s == 'disputed') {
+      return true;
+    }
+    if ((s == 'accepted' || s == 'disepakati') && order.bolehLanjutInProgress) {
+      return true;
+    }
+    return false;
+  }
+
+  int _preEscrowStep() {
+    final s = order.statusKode.toLowerCase();
+    if (s == 'accepted' || s == 'disepakati') return 1;
+    return 0;
+  }
+
   int _milestoneStep() {
     switch (order.statusKode.toLowerCase()) {
       case 'in_progress':
@@ -615,6 +653,7 @@ class _LiveOrderCard extends StatelessWidget {
     final isTerminated = s == 'cancelled' || s == 'rejected';
     final notice = _deadlineNotice();
     final name = order.namaLawanTransaksi ?? 'Pengguna SakuSkill';
+    final partnerId = asProvider ? (order.pelangganId ?? '') : (order.penyediaId ?? '');
 
     return SakuCard(
       child: Column(
@@ -634,12 +673,35 @@ class _LiveOrderCard extends StatelessWidget {
               color: AppColors.textPrimary,
             ),
           ),
-          PersonRow(
-            name: name,
-            subtitle: order.judulLayanan,
-            leading: InitialsAvatar(name: name, size: 40),
+          InkWell(
+            onTap: partnerId.isEmpty
+                ? null
+                : () => showPublicProfileSheet(
+                      context,
+                      userId: partnerId,
+                      fallbackName: name,
+                    ),
+            borderRadius: BorderRadius.circular(12),
+            child: PersonRow(
+              name: name,
+              subtitle: order.judulLayanan,
+              leading: InitialsAvatar(name: name, size: 40),
+              trailing: partnerId.isEmpty
+                  ? null
+                  : const Icon(
+                      Icons.chevron_right_rounded,
+                      size: 18,
+                      color: AppColors.textMuted,
+                    ),
+            ),
           ),
-          if (!isTerminated) MilestoneSteps(current: _milestoneStep()),
+          if (!isTerminated)
+            _hasEscrowFunded()
+                ? MilestoneSteps(current: _milestoneStep())
+                : MilestoneSteps(
+                    current: _preEscrowStep(),
+                    steps: const ['Negosiasi', 'Bayar Escrow', 'Dikerjakan', 'Selesai'],
+                  ),
           if (notice != null)
             StatusStrip(
               notice,

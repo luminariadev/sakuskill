@@ -94,14 +94,17 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       _visited.add(tab);
     });
     if (!AppConfig.useMockData) {
-      unawaited(
-        AccountFinanceStore.instance.refreshLive(
-          escrowRepository: AppScope.of(context).escrowRepository,
-        ),
-      );
-      if (tab == MainTab.home || tab == MainTab.explore) {
-        unawaited(_discovery?.refresh(silent: true));
-      }
+      Future.delayed(const Duration(milliseconds: 240), () {
+        if (!mounted) return;
+        unawaited(
+          AccountFinanceStore.instance.refreshLive(
+            escrowRepository: AppScope.of(context).escrowRepository,
+          ),
+        );
+        if (tab == MainTab.home || tab == MainTab.explore) {
+          unawaited(_discovery?.refresh(silent: true));
+        }
+      });
     }
   }
 
@@ -119,13 +122,38 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    final reduced = SakuMotion.reduced(context);
+    final tabDuration =
+        reduced ? Duration.zero : const Duration(milliseconds: 220);
+
     return DiscoveryScope(
       controller: _discovery!,
       child: Scaffold(
         extendBody: true,
-        body: IndexedStack(
-          index: _tab.index,
-          children: [for (final tab in MainTab.values) _page(tab)],
+        body: Stack(
+          fit: StackFit.expand,
+          children: [
+            for (final tab in MainTab.values)
+              TickerMode(
+                enabled: tab == _tab,
+                child: IgnorePointer(
+                  ignoring: tab != _tab,
+                  child: AnimatedOpacity(
+                    opacity: tab == _tab ? 1.0 : 0.0,
+                    duration: tabDuration,
+                    curve: Curves.easeOutCubic,
+                    child: AnimatedSlide(
+                      offset: tab == _tab || reduced
+                          ? Offset.zero
+                          : const Offset(0, 0.015),
+                      duration: tabDuration,
+                      curve: Curves.easeOutCubic,
+                      child: _page(tab),
+                    ),
+                  ),
+                ),
+              ),
+          ],
         ),
         bottomNavigationBar: SakuBottomNav(
           current: _tab,

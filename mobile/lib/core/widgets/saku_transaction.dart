@@ -7,6 +7,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_dimens.dart';
 import '../utils/formatters.dart';
 import 'saku_icon.dart';
+import 'saku_screen.dart';
 
 /// Satu pesan chat.
 class ChatMessage {
@@ -107,6 +108,7 @@ class ChatThread extends StatefulWidget {
     this.sending = false,
     this.hint = 'Ketik pesan kesepakatan...',
     this.barter = false,
+    this.showComposer = true,
   });
 
   final List<ChatMessage> initial;
@@ -115,6 +117,7 @@ class ChatThread extends StatefulWidget {
   final bool sending;
   final String hint;
   final bool barter;
+  final bool showComposer;
 
   @override
   State<ChatThread> createState() => _ChatThreadState();
@@ -166,8 +169,120 @@ class _ChatThreadState extends State<ChatThread> {
             index: i < widget.initial.length ? i : 0,
             child: ChatBubble(message: displayed[i], barter: widget.barter),
           ),
-        ChatComposer(controller: _input, hint: widget.hint, onSend: _send),
+        if (widget.showComposer)
+          ChatComposer(controller: _input, hint: widget.hint, onSend: _send),
       ],
+    );
+  }
+}
+
+/// Kerangka ruang chat dengan header + daftar pesan scrollable di atas
+/// dan kolom ketik [ChatComposer] yang selalu tertambat di bagian bawah layar.
+class PinnedChatScaffold extends StatefulWidget {
+  const PinnedChatScaffold({
+    super.key,
+    required this.header,
+    required this.agreementCard,
+    required this.messages,
+    required this.onSendMessage,
+    this.loading = false,
+    this.sending = false,
+    this.barter = false,
+    this.hint = 'Ketik pesan kesepakatan...',
+    this.emptyNotice,
+  });
+
+  final Widget header;
+  final Widget agreementCard;
+  final List<ChatMessage> messages;
+  final Future<bool> Function(String text) onSendMessage;
+  final bool loading;
+  final bool sending;
+  final bool barter;
+  final String hint;
+  final String? emptyNotice;
+
+  @override
+  State<PinnedChatScaffold> createState() => _PinnedChatScaffoldState();
+}
+
+class _PinnedChatScaffoldState extends State<PinnedChatScaffold> {
+  final _input = TextEditingController();
+
+  @override
+  void dispose() {
+    _input.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    final text = _input.text.trim();
+    if (text.isEmpty || widget.sending) return;
+    SakuMotion.tick();
+    final ok = await widget.onSendMessage(text);
+    if (ok && mounted) {
+      _input.clear();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.canvasLight,
+      body: SafeArea(
+        bottom: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 16,
+            children: [
+              const BackArrowButton(),
+              widget.header,
+              widget.agreementCard,
+              if (widget.loading && widget.messages.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 24),
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              else ...[
+                if (widget.emptyNotice != null && widget.messages.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Text(
+                      widget.emptyNotice!,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ),
+                ChatThread(
+                  initial: widget.messages,
+                  messages: widget.messages,
+                  barter: widget.barter,
+                  showComposer: false,
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+      bottomNavigationBar: Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+        child: SafeArea(
+          top: false,
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+            color: AppColors.canvasLight,
+            child: ChatComposer(
+              controller: _input,
+              hint: widget.hint,
+              onSend: _send,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

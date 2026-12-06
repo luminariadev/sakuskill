@@ -458,32 +458,12 @@ class _WalletPageState extends State<WalletPage> {
                         : 'Contoh: 1310012345678',
                     keyboardType: TextInputType.number,
                   ),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    spacing: 10,
-                    children: [
-                      Expanded(
-                        child: SakuTextField(
-                          key: const Key('wallet-amount-input'),
-                          controller: _amountCtrl,
-                          label: 'Nominal Penarikan (Rp)',
-                          hint: 'Contoh: 50000',
-                          keyboardType: TextInputType.number,
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 2),
-                        child: SakuButton(
-                          key: const Key('wallet-fill-max'),
-                          label: 'Tarik Semua',
-                          variant: SakuButtonVariant.outline,
-                          expand: false,
-                          height: 46,
-                          fontSize: 12,
-                          onPressed: () => _fillMaxAmount(available),
-                        ),
-                      ),
-                    ],
+                  SakuTextField(
+                    key: const Key('wallet-amount-input'),
+                    controller: _amountCtrl,
+                    label: 'Nominal Penarikan (Rp)',
+                    hint: 'Contoh: 50000',
+                    keyboardType: TextInputType.number,
                   ),
                   Wrap(
                     spacing: 8,
@@ -508,6 +488,22 @@ class _WalletPageState extends State<WalletPage> {
                             setState(() => _amountCtrl.text = '$preset');
                           },
                         ),
+                      ActionChip(
+                        key: const Key('wallet-fill-max'),
+                        label: const Text(
+                          'Semua Saldo',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.primaryPressed,
+                          ),
+                        ),
+                        backgroundColor: AppColors.primarySurface,
+                        side: BorderSide(
+                          color: AppColors.primary.withValues(alpha: 0.35),
+                        ),
+                        onPressed: () => _fillMaxAmount(available),
+                      ),
                     ],
                   ),
                   SakuButton(

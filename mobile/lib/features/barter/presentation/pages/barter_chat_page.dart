@@ -8,6 +8,7 @@ import '../../../../core/motion/saku_motion.dart';
 import '../../../../core/navigation/app_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/formatters.dart';
+import '../../../../core/widgets/public_profile_sheet.dart';
 import '../../../../core/widgets/saku_buttons.dart';
 import '../../../../core/widgets/saku_screen.dart';
 import '../../../../core/widgets/saku_surfaces.dart';
@@ -180,77 +181,88 @@ class _BarterChatPageState extends State<BarterChatPage> {
         : DemoData.barter.partner;
     final displayPartner =
         partnerName.trim().isEmpty ? 'Mitra Barter' : partnerName.trim();
+    final partnerId = b == null
+        ? ''
+        : (myId == b.pengajuId.trim().toLowerCase() ? b.penerimaId : b.pengajuId);
 
     final swapSummary = b != null
         ? '${b.deskripsiJasaPengaju} ⇄ ${b.deskripsiJasaPenerima}\nStatus: ${b.status} · Tenggat: ${formatDateId(b.tenggatPekerjaan)}'
         : '${DemoData.barter.mySkill} ⇄ ${DemoData.barter.partnerSkill}\nTenggat: 4 Hari Bersama';
 
-    return SakuScreen(
-      background: AppColors.canvasLight,
-      showBack: true,
-      children: [
-        PageHeader(
-          displayPartner,
-          subtitle: 'Diskusi Kesepakatan Smart Barter',
-        ),
-        InfoBox(
-          tone: SakuTone.barter,
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 10,
-            children: [
-              const BarterEyebrow('KESEPAKATAN BARTER'),
-              Text(
-                swapSummary,
-                style: const TextStyle(
-                  fontSize: 13,
-                  height: 18 / 13,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textPrimary,
+    return PinnedChatScaffold(
+      barter: true,
+      loading: _loading,
+      sending: _sending,
+      hint: 'Ketik pesan diskusi barter...',
+      messages: _messages,
+      emptyNotice: b != null
+          ? 'Belum ada pesan. Diskusikan detail pengerjaan & tenggat barter bersama mitra Anda di bawah.'
+          : null,
+      onSendMessage: (text) => _sendMessage(text, b),
+      header: Row(
+        children: [
+          Expanded(
+            child: PageHeader(
+              displayPartner,
+              subtitle: 'Diskusi Kesepakatan Smart Barter',
+            ),
+          ),
+          if (partnerId.isNotEmpty)
+            TextButton.icon(
+              onPressed: () => showPublicProfileSheet(
+                context,
+                userId: partnerId,
+                fallbackName: displayPartner,
+              ),
+              icon: const Icon(Icons.person_outline_rounded, size: 16),
+              label: const Text('Lihat Profil'),
+              style: TextButton.styleFrom(
+                foregroundColor: AppColors.barterText,
+                backgroundColor: AppColors.barterSurface,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                shape: const StadiumBorder(),
+                textStyle: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
-              SakuButton(
-                key: const Key('barter-confirm-deal'),
-                label: b != null
-                    ? 'Buka Ruang Kerja & Status Barter'
-                    : 'Konfirmasi Kesepakatan Barter',
-                variant: SakuButtonVariant.barter,
-                onPressed: () {
-                  SakuMotion.tick();
-                  Navigator.of(context).pushReplacementNamed(
-                    AppRoutes.barterWorkroom,
-                    arguments: b,
-                  );
-                },
-              ),
-            ],
-          ),
-        ),
-        if (_loading && _messages.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 20),
-            child: Center(child: CircularProgressIndicator()),
-          )
-        else ...[
-          if (b != null && _messages.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 8),
-              child: Text(
-                'Belum ada pesan. Diskusikan detail pengerjaan & tenggat barter bersama mitra Anda di bawah.',
-                style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+            ),
+        ],
+      ),
+      agreementCard: InfoBox(
+        tone: SakuTone.barter,
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 10,
+          children: [
+            const BarterEyebrow('KESEPAKATAN BARTER'),
+            Text(
+              swapSummary,
+              style: const TextStyle(
+                fontSize: 13,
+                height: 18 / 13,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textPrimary,
               ),
             ),
-          ChatThread(
-            barter: true,
-            hint: 'Ketik pesan diskusi barter...',
-            initial: _messages,
-            messages: _messages,
-            sending: _sending,
-            onSendMessage: (text) => _sendMessage(text, b),
-          ),
-        ],
-      ],
+            SakuButton(
+              key: const Key('barter-confirm-deal'),
+              label: b != null
+                  ? 'Buka Ruang Kerja & Status Barter'
+                  : 'Konfirmasi Kesepakatan Barter',
+              variant: SakuButtonVariant.barter,
+              onPressed: () {
+                SakuMotion.tick();
+                Navigator.of(context).pushReplacementNamed(
+                  AppRoutes.barterWorkroom,
+                  arguments: b,
+                );
+              },
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

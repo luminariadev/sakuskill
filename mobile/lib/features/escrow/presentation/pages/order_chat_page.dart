@@ -7,9 +7,9 @@ import '../../../../core/motion/saku_motion.dart';
 import '../../../../core/navigation/app_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/formatters.dart';
+import '../../../../core/widgets/public_profile_sheet.dart';
 import '../../../../core/widgets/saku_buttons.dart';
 import '../../../../core/widgets/saku_form.dart';
-import '../../../../core/widgets/saku_screen.dart';
 import '../../../../core/widgets/saku_sheets.dart';
 import '../../../../core/widgets/saku_surfaces.dart';
 import '../../../../core/widgets/saku_transaction.dart';
@@ -511,82 +511,101 @@ class _OrderChatPageState extends State<OrderChatPage> {
         ? (currentOrder!.detikTersisa! / 86400).ceil().clamp(1, 365)
         : demo.deadlineDays;
 
-    return SakuScreen(
-      background: AppColors.canvasLight,
-      showBack: true,
-      children: [
-        PageHeader(
-          providerName,
-          subtitle: '$orderCode · Diskusi Pesanan',
-        ),
-        InfoBox(
-          tone: SakuTone.escrow,
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 10,
+    final isProvider = _isProviderRole(currentOrder);
+    final partnerId = currentOrder == null
+        ? ''
+        : (isProvider
+            ? (currentOrder.pelangganId ?? '')
+            : (currentOrder.penyediaId ?? ''));
+
+    return PinnedChatScaffold(
+      loading: _loadingMessages,
+      sending: _sendingMessage,
+      messages: _messages,
+      emptyNotice: (currentOrder != null && currentOrder.orderId.isNotEmpty)
+          ? 'Belum ada pesan. Mulai diskusi brief, detail pekerjaan, atau tenggat di bawah.'
+          : null,
+      onSendMessage: (text) => _handleSendMessage(text, currentOrder),
+      header: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 6,
+        children: [
+          Row(
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    'DRAFT KESEPAKATAN',
-                    style: TextStyle(
-                      fontSize: 10,
-                      height: 14 / 10,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.escrowText,
-                    ),
-                  ),
-                  if (currentOrder != null)
-                    Text(
-                      currentOrder.statusPesanan.toUpperCase(),
-                      style: const TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.primary,
-                      ),
-                    ),
-                ],
-              ),
-              Text(
-                '$serviceTitle · Harga: ${formatRupiah(amount)}\n'
-                'Tenggat: $deadlineDays Hari',
-                style: const TextStyle(
-                  fontSize: 13,
-                  height: 18 / 13,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textPrimary,
+              Expanded(
+                child: PageHeader(
+                  providerName,
+                  subtitle: '$orderCode · Diskusi Pesanan',
                 ),
               ),
-              _buildAgreementActions(currentOrder),
+              if (partnerId.isNotEmpty)
+                TextButton.icon(
+                  onPressed: () => showPublicProfileSheet(
+                    context,
+                    userId: partnerId,
+                    fallbackName: providerName,
+                  ),
+                  icon: const Icon(Icons.person_outline_rounded, size: 16),
+                  label: const Text('Lihat Profil'),
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.primaryPressed,
+                    backgroundColor: AppColors.primarySurface,
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    shape: const StadiumBorder(),
+                    textStyle: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
             ],
           ),
-        ),
-        if (_loadingMessages && _messages.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 24),
-            child: Center(child: CircularProgressIndicator()),
-          )
-        else ...[
-          if (currentOrder != null &&
-              currentOrder.orderId.isNotEmpty &&
-              _messages.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 12),
-              child: Text(
-                'Belum ada pesan. Mulai diskusi brief, detail pekerjaan, atau tenggat di bawah.',
-                style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+        ],
+      ),
+      agreementCard: InfoBox(
+        tone: SakuTone.escrow,
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 10,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text(
+                  'DRAFT KESEPAKATAN',
+                  style: TextStyle(
+                    fontSize: 10,
+                    height: 14 / 10,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.escrowText,
+                  ),
+                ),
+                if (currentOrder != null)
+                  Text(
+                    currentOrder.statusPesanan.toUpperCase(),
+                    style: const TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.primary,
+                    ),
+                  ),
+              ],
+            ),
+            Text(
+              '$serviceTitle · Harga: ${formatRupiah(amount)}\n'
+              'Tenggat: $deadlineDays Hari',
+              style: const TextStyle(
+                fontSize: 13,
+                height: 18 / 13,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textPrimary,
               ),
             ),
-          ChatThread(
-            initial: _messages,
-            messages: _messages,
-            sending: _sendingMessage,
-            onSendMessage: (text) => _handleSendMessage(text, currentOrder),
-          ),
-        ],
-      ],
+            _buildAgreementActions(currentOrder),
+          ],
+        ),
+      ),
     );
   }
 }
