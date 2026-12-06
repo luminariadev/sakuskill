@@ -106,10 +106,10 @@ export function LoginPage() {
 
         <div className="mt-7 pt-4 border-t border-[#E6EFEA] text-center">
           <p className="text-[11px] font-semibold text-[#475569]">
-            UIN Sunan Gunung Djati Bandung · Kampus Cibiru
+            SakuSkill · Marketplace Jasa &amp; Smart Barter
           </p>
           <p className="text-[10.5px] text-[#64748B] mt-0.5">
-            Tersambung langsung dengan API & Database Aplikasi Mobile
+            Tersambung dengan API &amp; Database Aplikasi Mobile
           </p>
         </div>
       </div>

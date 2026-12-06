@@ -19,6 +19,10 @@ abstract class AuthRepository {
     required String email,
     required String password,
     String? bio,
+    String? userCategory,
+    String? nim,
+    String? major,
+    String? campus,
   });
 
   /// Selalu menghapus sesi lokal, walau server tidak bisa dihubungi.
@@ -50,13 +54,25 @@ class ApiAuthRepository implements AuthRepository {
     required String email,
     required String password,
     String? bio,
+    String? userCategory,
+    String? nim,
+    String? major,
+    String? campus,
   }) async {
+    final isStudent = (userCategory ?? 'Mahasiswa') == 'Mahasiswa';
     final res = await _api.post(
       '/auth/register',
       body: {
         'nama': name.trim(),
         'email': email.trim(),
         'kata_sandi': password,
+        if (userCategory != null) 'kategori_pengguna': userCategory,
+        if (isStudent && nim != null && nim.trim().isNotEmpty)
+          'nim': nim.trim(),
+        if (isStudent && major != null && major.trim().isNotEmpty)
+          'jurusan': major.trim(),
+        if (isStudent && campus != null && campus.trim().isNotEmpty)
+          'asal_kampus': campus.trim(),
         if (bio != null && bio.trim().isNotEmpty) 'deskripsi_profil': bio.trim(),
       },
     );
@@ -119,13 +135,31 @@ class DemoAuthRepository implements AuthRepository {
     required String email,
     required String password,
     String? bio,
+    String? userCategory,
+    String? nim,
+    String? major,
+    String? campus,
   }) =>
-      _save(name: name, email: email);
+      _save(
+        name: name,
+        email: email,
+        userCategory: userCategory ?? 'Mahasiswa',
+        nim: nim,
+        major: major,
+        campus: campus,
+      );
 
   @override
   Future<void> logout() => _session.clear();
 
-  Future<AuthSession> _save({required String name, required String email}) async {
+  Future<AuthSession> _save({
+    required String name,
+    required String email,
+    String userCategory = 'Mahasiswa',
+    String? nim,
+    String? major,
+    String? campus,
+  }) async {
     final session = AuthSession(
       token: 'demo-token',
       user: SessionUser(
@@ -133,6 +167,10 @@ class DemoAuthRepository implements AuthRepository {
         name: name.trim(),
         email: email.trim(),
         verification: VerificationStatus.unverified,
+        userCategory: userCategory,
+        nim: nim?.trim(),
+        major: major?.trim(),
+        campus: campus?.trim(),
       ),
     );
     await _session.save(session);

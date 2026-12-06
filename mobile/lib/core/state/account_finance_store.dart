@@ -338,6 +338,12 @@ class AccountFinanceStore extends ChangeNotifier {
           if (verif != null && verif.isNotEmpty) {
             AuthSession.instance.updateVerificationStatus(verif);
           }
+          AuthSession.instance.updateAcademicIdentity(
+            category: data['kategori_pengguna']?.toString(),
+            userNim: data['nim']?.toString(),
+            userMajor: data['jurusan']?.toString(),
+            userCampus: data['asal_kampus']?.toString(),
+          );
         }
       }
     } catch (_) {}

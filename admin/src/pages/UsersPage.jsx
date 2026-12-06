@@ -69,7 +69,7 @@ export function UsersPage({ users = [], onVerifyUser, onSanctionUser }) {
           Manajemen Pengguna & Verifikasi
         </h1>
         <p className="text-xs text-[#64748B] mt-1">
-          Data akun dan foto profil sinkron langsung dengan aplikasi mobile (UIN Sunan Gunung Djati Bandung).
+          Data akun, kategori (Mahasiswa / Umum), NIM/jurusan, dan saldo dompet sinkron dengan aplikasi mobile.
         </p>
       </div>
 
@@ -146,8 +146,15 @@ export function UsersPage({ users = [], onVerifyUser, onSanctionUser }) {
 
                     <td className="py-3.5 px-3 whitespace-nowrap">
                       <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#F0F4F2] text-[#0F172A] border border-[#DCE5E0]">
-                        {user.peran}
+                        {user.peran === 'Administrator'
+                          ? 'Administrator'
+                          : user.kategori_pengguna || 'Mahasiswa'}
                       </span>
+                      {(user.nim || user.jurusan) && (
+                        <p className="text-[10.5px] text-[#64748B] mt-1 truncate max-w-[160px]">
+                          {[user.nim ? `NIM ${user.nim}` : null, user.jurusan].filter(Boolean).join(' · ')}
+                        </p>
+                      )}
                     </td>
 
                     <td className="py-3.5 px-3 whitespace-nowrap">

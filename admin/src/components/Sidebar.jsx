@@ -23,7 +23,7 @@ export function Sidebar({
 
   const navItems = [
     { id: 'dashboard', label: 'Dasbor Utama', icon: LayoutDashboard },
-    { id: 'users', label: 'Pengguna & KTM', icon: Users },
+    { id: 'users', label: 'Pengguna & Verifikasi', icon: Users },
     { id: 'services', label: 'Moderasi Jasa', icon: Briefcase },
     {
       id: 'disputes',
@@ -65,7 +65,7 @@ export function Sidebar({
                   </span>
                 </div>
                 <p className="text-[11px] text-[#64748B] font-medium truncate">
-                  UIN SGD Bandung · Cibiru
+                  Marketplace Jasa &amp; Barter
                 </p>
               </div>
             </div>

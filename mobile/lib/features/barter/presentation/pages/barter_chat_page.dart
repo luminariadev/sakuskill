@@ -27,9 +27,7 @@ class BarterChatPage extends StatefulWidget {
 }
 
 class _BarterChatPageState extends State<BarterChatPage> {
-  Timer? _clockTimer;
   Timer? _pollTimer;
-  String _liveClock = formatClockSeconds(DateTime.now());
   List<ChatMessage> _messages = const [];
   bool _initialized = false;
   bool _loading = false;
@@ -39,15 +37,6 @@ class _BarterChatPageState extends State<BarterChatPage> {
     if (widget.barter != null) return widget.barter;
     final args = ModalRoute.of(context)?.settings.arguments;
     return args is BarterAgreementModel ? args : null;
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _clockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (!mounted) return;
-      setState(() => _liveClock = formatClockSeconds(DateTime.now()));
-    });
   }
 
   @override
@@ -87,7 +76,6 @@ class _BarterChatPageState extends State<BarterChatPage> {
 
   @override
   void dispose() {
-    _clockTimer?.cancel();
     _pollTimer?.cancel();
     super.dispose();
   }
@@ -201,28 +189,9 @@ class _BarterChatPageState extends State<BarterChatPage> {
       background: AppColors.canvasLight,
       showBack: true,
       children: [
-        PageHeader(displayPartner),
-        Row(
-          children: [
-            Container(
-              width: 8,
-              height: 8,
-              decoration: const BoxDecoration(
-                color: AppColors.barter,
-                shape: BoxShape.circle,
-              ),
-            ),
-            const SizedBox(width: 6),
-            Text(
-              'Online · Sesi Realtime Aktif $_liveClock',
-              style: const TextStyle(
-                fontSize: 11,
-                height: 15 / 11,
-                fontWeight: FontWeight.w600,
-                color: AppColors.barter,
-              ),
-            ),
-          ],
+        PageHeader(
+          displayPartner,
+          subtitle: 'Diskusi Kesepakatan Smart Barter',
         ),
         InfoBox(
           tone: SakuTone.barter,

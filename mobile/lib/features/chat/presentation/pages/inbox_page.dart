@@ -41,17 +41,6 @@ class _InboxPageState extends State<InboxPage> {
   bool _loading = false;
   bool _initialized = false;
   Timer? _pollTimer;
-  Timer? _clockTimer;
-  String _liveClock = formatClockSeconds(DateTime.now());
-
-  @override
-  void initState() {
-    super.initState();
-    _clockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (!mounted) return;
-      setState(() => _liveClock = formatClockSeconds(DateTime.now()));
-    });
-  }
 
   @override
   void didChangeDependencies() {
@@ -67,7 +56,6 @@ class _InboxPageState extends State<InboxPage> {
 
   @override
   void dispose() {
-    _clockTimer?.cancel();
     _pollTimer?.cancel();
     super.dispose();
   }
@@ -306,37 +294,10 @@ class _InboxPageState extends State<InboxPage> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const PageHeader(
-                          'Pesan & Diskusi',
-                          subtitle: 'Diskusi lancar, kolaborasi lebih dekat.',
-                        ),
-                        const SizedBox(height: 4),
-                        Row(
-                          children: [
-                            Container(
-                              width: 7,
-                              height: 7,
-                              decoration: const BoxDecoration(
-                                color: AppColors.primary,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              'Sinkronisasi Realtime · $_liveClock',
-                              style: const TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.primary,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
+                  const Expanded(
+                    child: PageHeader(
+                      'Pesan & Diskusi',
+                      subtitle: 'Diskusi lancar, kolaborasi lebih dekat.',
                     ),
                   ),
                   IconButton(

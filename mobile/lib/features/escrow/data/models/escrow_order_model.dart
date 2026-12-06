@@ -207,9 +207,7 @@ class EscrowOrderModel {
     final computedLate = (sla?['is_terlambat'] as bool?) ??
         (parsedTenggat != null && !isTerminal && parsedTenggat.isBefore(now));
     final computedRemaining = (sla?['detik_tersisa'] as num?)?.toInt() ??
-        (parsedTenggat != null
-            ? parsedTenggat.difference(now).inSeconds.clamp(0, 31536000)
-            : null);
+        parsedTenggat?.difference(now).inSeconds.clamp(0, 31536000);
     final computedLateSeconds =
         (parsedTenggat != null && !isTerminal && parsedTenggat.isBefore(now))
             ? now.difference(parsedTenggat).inSeconds

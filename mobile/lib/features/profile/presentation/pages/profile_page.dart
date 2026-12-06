@@ -96,7 +96,12 @@ class _ProfilePageState extends State<ProfilePage> {
     final session = AuthSession.instance;
     final userName = session.userName ?? 'Mahasiswa SakuSkill';
     final userEmail = session.userEmail ?? '';
-    final userRole = session.userRole ?? 'Mahasiswa Dual-Mode';
+    final isUmum = session.userCategory == 'Umum';
+    final roleBadgeLabel = isUmum
+        ? 'Pengguna Umum · Dual-Mode'
+        : (session.major != null && session.major!.isNotEmpty
+            ? 'Mahasiswa · ${session.major}'
+            : 'Mahasiswa · Dual-Mode');
 
     return Scaffold(
       backgroundColor: AppColors.canvasLight,
@@ -197,7 +202,7 @@ class _ProfilePageState extends State<ProfilePage> {
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Text(
-                              userRole,
+                              roleBadgeLabel,
                               style: const TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w600,
@@ -230,11 +235,28 @@ class _ProfilePageState extends State<ProfilePage> {
                         : (isRejected
                             ? Icons.gpp_bad_rounded
                             : Icons.hourglass_top_rounded);
-                    final text = isVerified
-                        ? 'KTM Terverifikasi · UIN Sunan Gunung Djati Bandung'
+                    final academicSuffix = [
+                      if (!isUmum &&
+                          session.nim != null &&
+                          session.nim!.isNotEmpty)
+                        'NIM ${session.nim}',
+                      if (!isUmum &&
+                          session.campus != null &&
+                          session.campus!.isNotEmpty)
+                        session.campus!,
+                    ].join(' · ');
+                    final baseText = isVerified
+                        ? (isUmum
+                            ? 'Akun Pengguna Umum Terverifikasi'
+                            : 'Akun Mahasiswa Terverifikasi')
                         : (isRejected
-                            ? 'Verifikasi KTM Ditolak · Periksa data profil Anda'
-                            : 'Menunggu Verifikasi KTM oleh Admin · UIN SGD Bandung');
+                            ? 'Verifikasi Akun Ditolak · Periksa data profil Anda'
+                            : (isUmum
+                                ? 'Akun Umum · Menunggu Verifikasi Admin'
+                                : 'Menunggu Verifikasi Akun Mahasiswa'));
+                    final text = academicSuffix.isNotEmpty
+                        ? '$baseText · $academicSuffix'
+                        : baseText;
                     return Row(
                       children: [
                         Icon(icon, size: 16, color: color),
@@ -276,7 +298,7 @@ class _ProfilePageState extends State<ProfilePage> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           const Text(
-                            'Saldo Escrow',
+                            'Saldo Dompet',
                             style: TextStyle(
                               fontSize: 12,
                               color: AppColors.textSecondary,

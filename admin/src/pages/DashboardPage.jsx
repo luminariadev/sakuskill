@@ -49,10 +49,10 @@ export function DashboardPage({ data, setActiveTab }) {
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-extrabold text-[#0F172A] tracking-tight">
-            Dasbor Operasional Kampus
+            Dasbor Operasional SakuSkill
           </h1>
           <p className="text-xs text-[#64748B] mt-1">
-            Ringkasan real-time transaksi mobile, Smart Barter Rp 0, verifikasi akun, dan pelaporan di UIN Sunan Gunung Djati Bandung.
+            Ringkasan transaksi mobile, Smart Barter Rp 0, verifikasi akun, dan pelaporan di platform SakuSkill.
           </p>
         </div>
         {summary && (

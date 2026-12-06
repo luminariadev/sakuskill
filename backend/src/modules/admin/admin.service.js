@@ -332,6 +332,10 @@ class AdminService {
         u.deskripsi_profil,
         u.foto_profil,
         COALESCE(u.saldo_dompet, 100000.00) AS saldo_dompet,
+        COALESCE(u.kategori_pengguna, 'Mahasiswa') AS kategori_pengguna,
+        u.nim,
+        u.jurusan,
+        u.asal_kampus,
         COALESCE(u.status_akun, 'Aktif') AS status_akun,
         u.catatan_sanksi,
         u.dibuat_pada,
@@ -374,7 +378,15 @@ class AdminService {
       nama: u.nama,
       email: u.email,
       peran: u.peran,
-      kampus: CAMPUS_LABEL,
+      kategori_pengguna: u.kategori_pengguna || 'Mahasiswa',
+      nim: u.nim || null,
+      jurusan: u.jurusan || null,
+      asal_kampus: u.asal_kampus || null,
+      kampus:
+        u.asal_kampus ||
+        ((u.kategori_pengguna || 'Mahasiswa') === 'Umum'
+          ? 'Umum / Non-Mahasiswa'
+          : 'Belum diisi'),
       deskripsi_profil: u.deskripsi_profil || '',
       foto_profil: u.foto_profil || null,
       saldo_dompet: Number(u.saldo_dompet ?? 100000),

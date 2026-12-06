@@ -34,15 +34,15 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('Halaman Profil: identitas, status verifikasi KTM, dan menu tampil',
+  testWidgets('Halaman Profil: identitas, status verifikasi akun, dan menu tampil',
       (tester) async {
     await pumpProfile(tester);
 
     expect(find.text('Profil & Akun'), findsOneWidget);
     expect(find.text('Salma Nur Oktavia'), findsOneWidget);
     expect(find.text('salma@gmail.com'), findsOneWidget);
-    expect(find.text('KTM Terverifikasi · UIN Sunan Gunung Djati Bandung'), findsOneWidget);
-    expect(find.text('Saldo Escrow'), findsOneWidget);
+    expect(find.text('Akun Mahasiswa Terverifikasi'), findsOneWidget);
+    expect(find.text('Saldo Dompet'), findsOneWidget);
     expect(find.text('Lengkapi & Edit Profil'), findsOneWidget);
     expect(find.text('Kelola Jasa Saya'), findsOneWidget);
     expect(find.text('Riwayat Smart Barter'), findsOneWidget);

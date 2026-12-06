@@ -33,18 +33,7 @@ class _ActivityPageState extends State<ActivityPage> {
   List<EscrowOrderModel> _customerOrders = const [];
   List<EscrowOrderModel> _providerOrders = const [];
   List<BarterAgreementModel> _liveBarters = const [];
-  Timer? _clockTimer;
   Timer? _pollTimer;
-  String _liveClock = formatClockSeconds(DateTime.now());
-
-  @override
-  void initState() {
-    super.initState();
-    _clockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (!mounted) return;
-      setState(() => _liveClock = formatClockSeconds(DateTime.now()));
-    });
-  }
 
   @override
   void didChangeDependencies() {
@@ -60,7 +49,6 @@ class _ActivityPageState extends State<ActivityPage> {
 
   @override
   void dispose() {
-    _clockTimer?.cancel();
     _pollTimer?.cancel();
     super.dispose();
   }
@@ -165,27 +153,6 @@ class _ActivityPageState extends State<ActivityPage> {
         'Aktivitas Saya',
         subtitle:
             'Kelola pesanan jasa, pengerjaan proyek, dan barter di satu tempat.',
-      ),
-      Row(
-        children: [
-          Container(
-            width: 7,
-            height: 7,
-            decoration: const BoxDecoration(
-              color: AppColors.primary,
-              shape: BoxShape.circle,
-            ),
-          ),
-          const SizedBox(width: 6),
-          Text(
-            'Sinkronisasi Realtime · $_liveClock',
-            style: const TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: AppColors.primary,
-            ),
-          ),
-        ],
       ),
       ListenableBuilder(
         listenable: AccountFinanceStore.instance,

@@ -37,23 +37,12 @@ class _OrderChatPageState extends State<OrderChatPage> {
   bool _sendingMessage = false;
   bool _initialized = false;
   Timer? _pollTimer;
-  Timer? _clockTimer;
-  String _liveClock = formatClockSeconds(DateTime.now());
 
   EscrowOrderModel? _resolveOrder(BuildContext context) {
     if (_overrideOrder != null) return _overrideOrder;
     if (widget.order != null) return widget.order;
     final args = ModalRoute.of(context)?.settings.arguments;
     return args is EscrowOrderModel ? args : null;
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _clockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (!mounted) return;
-      setState(() => _liveClock = formatClockSeconds(DateTime.now()));
-    });
   }
 
   @override
@@ -97,7 +86,6 @@ class _OrderChatPageState extends State<OrderChatPage> {
 
   @override
   void dispose() {
-    _clockTimer?.cancel();
     _pollTimer?.cancel();
     super.dispose();
   }
@@ -516,6 +504,7 @@ class _OrderChatPageState extends State<OrderChatPage> {
     final currentOrder = _resolveOrder(context);
 
     final providerName = currentOrder?.namaLawanTransaksi ?? demo.provider;
+    final orderCode = currentOrder?.kodePesanan ?? '#SK-2026-091';
     final serviceTitle = currentOrder?.judulLayanan ?? 'Spanduk 3×1 m';
     final amount = currentOrder?.harga ?? demo.amount;
     final deadlineDays = currentOrder?.detikTersisa != null
@@ -526,28 +515,9 @@ class _OrderChatPageState extends State<OrderChatPage> {
       background: AppColors.canvasLight,
       showBack: true,
       children: [
-        PageHeader(providerName),
-        Row(
-          children: [
-            Container(
-              width: 8,
-              height: 8,
-              decoration: const BoxDecoration(
-                color: AppColors.primary,
-                shape: BoxShape.circle,
-              ),
-            ),
-            const SizedBox(width: 6),
-            Text(
-              'Online · Sinkronisasi Realtime $_liveClock',
-              style: const TextStyle(
-                fontSize: 11,
-                height: 15 / 11,
-                fontWeight: FontWeight.w600,
-                color: AppColors.primary,
-              ),
-            ),
-          ],
+        PageHeader(
+          providerName,
+          subtitle: '$orderCode · Diskusi Pesanan',
         ),
         InfoBox(
           tone: SakuTone.escrow,

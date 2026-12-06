@@ -17,6 +17,10 @@ class AuthService {
       foto_profil: user.foto_profil || null,
       foto_url: user.foto_profil || null,
       saldo_dompet: Number(user.saldo_dompet ?? 100000),
+      kategori_pengguna: user.kategori_pengguna || 'Mahasiswa',
+      nim: user.nim || null,
+      jurusan: user.jurusan || null,
+      asal_kampus: user.asal_kampus || null,
       dibuat_pada: user.dibuat_pada,
       capabilities: {
         can_buy_services: true,
@@ -59,6 +63,10 @@ class AuthService {
       kataSandiHash,
       peran: payload.peran || 'Penyedia Jasa',
       deskripsiProfil: payload.deskripsi_profil,
+      kategoriPengguna: payload.kategori_pengguna,
+      nim: payload.nim,
+      jurusan: payload.jurusan,
+      asalKampus: payload.asal_kampus,
     });
 
     await authRepository.writeAuditLog({

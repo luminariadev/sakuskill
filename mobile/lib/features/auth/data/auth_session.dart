@@ -26,6 +26,10 @@ class AuthSession {
   String? role;
   String? photoUrl;
   String? verificationStatus;
+  String userCategory = 'Mahasiswa';
+  String? nim;
+  String? major;
+  String? campus;
   final ValueNotifier<String?> photoUrlNotifier = ValueNotifier<String?>(null);
   final ValueNotifier<String?> verificationNotifier =
       ValueNotifier<String?>(null);
@@ -52,6 +56,10 @@ class AuthSession {
       role = null;
       verificationStatus = null;
       verificationNotifier.value = null;
+      userCategory = 'Mahasiswa';
+      nim = null;
+      major = null;
+      campus = null;
       _setPhoto(null);
       return;
     }
@@ -59,10 +67,32 @@ class AuthSession {
     userId = saved.user.id.isNotEmpty ? saved.user.id : null;
     fullName = saved.user.name.isNotEmpty ? saved.user.name : null;
     email = saved.user.email.isNotEmpty ? saved.user.email : null;
-    role ??= 'Penyedia Jasa';
+    role ??= 'Mahasiswa Dual-Mode';
     verificationStatus = saved.user.verification.apiValue;
     verificationNotifier.value = verificationStatus;
+    userCategory = saved.user.userCategory;
+    nim = saved.user.nim;
+    major = saved.user.major;
+    campus = saved.user.campus;
     _setPhoto(saved.user.photoUrl);
+  }
+
+  void updateAcademicIdentity({
+    String? category,
+    String? userNim,
+    String? userMajor,
+    String? userCampus,
+  }) {
+    if (category != null && category.trim().isNotEmpty) {
+      userCategory = category.trim();
+    }
+    if (userNim != null) nim = userNim.trim().isEmpty ? null : userNim.trim();
+    if (userMajor != null) {
+      major = userMajor.trim().isEmpty ? null : userMajor.trim();
+    }
+    if (userCampus != null) {
+      campus = userCampus.trim().isEmpty ? null : userCampus.trim();
+    }
   }
 
   void updateVerificationStatus(String? status) {
@@ -189,6 +219,10 @@ class AuthSession {
     role = null;
     verificationStatus = null;
     verificationNotifier.value = null;
+    userCategory = 'Mahasiswa';
+    nim = null;
+    major = null;
+    campus = null;
     _setPhoto(null);
     if (_store != null) {
       unawaited(_store!.clear().catchError((_) {}));

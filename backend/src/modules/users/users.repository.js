@@ -12,6 +12,10 @@ class UsersRepository {
         u.deskripsi_profil,
         u.foto_profil,
         COALESCE(u.saldo_dompet, 100000.00) AS saldo_dompet,
+        COALESCE(u.kategori_pengguna, 'Mahasiswa') AS kategori_pengguna,
+        u.nim,
+        u.jurusan,
+        u.asal_kampus,
         u.dibuat_pada,
         COALESCE(ROUND(AVG(r.rating)::numeric, 2), 0.00) AS rata_rata_rating,
         COUNT(r.review_id)::int AS jumlah_ulasan
