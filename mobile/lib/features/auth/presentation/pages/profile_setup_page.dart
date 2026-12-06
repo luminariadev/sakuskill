@@ -17,6 +17,7 @@ import '../../../../core/widgets/saku_form.dart';
 import '../../../../core/widgets/saku_screen.dart';
 import '../../../../core/widgets/saku_sheets.dart';
 import '../../../../core/widgets/saku_surfaces.dart';
+import '../../../profile/presentation/pages/photo_crop_page.dart';
 import '../../data/auth_session.dart';
 
 /// Figma "4 · Setup profil" — langkah setelah registrasi & edit profil.
@@ -132,14 +133,17 @@ class _ProfileSetupPageState extends State<ProfileSetupPage> {
         bytes = await widget.pickPhoto!();
       } else {
         final picker = ImagePicker();
+        // Ambil cukup besar untuk di-crop, lalu crop lingkaran → 320 px.
         final file = await picker.pickImage(
           source: ImageSource.gallery,
-          maxWidth: 320,
-          maxHeight: 320,
-          imageQuality: 70,
+          maxWidth: 1080,
+          maxHeight: 1080,
+          imageQuality: 85,
         );
         if (file != null) {
-          bytes = await file.readAsBytes();
+          final raw = await file.readAsBytes();
+          if (!mounted) return;
+          bytes = await PhotoCropPage.open(context, raw);
         }
       }
       if (!mounted || bytes == null || bytes.isEmpty) return;
