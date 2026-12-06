@@ -41,12 +41,14 @@ Future<void> openDirectOrderChat(
     final allOrders = [...both[0].data, ...both[1].data];
     const terminalStatuses = {'completed', 'rejected', 'cancelled'};
 
-    for (final o in allOrders) {
-      if (terminalStatuses.contains(o.statusKode.toLowerCase())) continue;
-      final sameListing = o.listingId != null && o.listingId == listing.id;
-      final sameProvider = (o.namaLawanTransaksi ?? '').trim().toLowerCase() ==
-          listing.providerName.trim().toLowerCase();
-      if (sameListing || sameProvider) {
+    // Hanya pesanan aktif untuk JASA INI. Dulu pesanan lain dengan nama
+    // penyedia yang sama juga dianggap cocok, sehingga chat "desain baju"
+    // membuka draft "Desain Banner UMKM" milik penyedia yang sama.
+    final active = allOrders.where(
+      (o) => !terminalStatuses.contains(o.statusKode.toLowerCase()),
+    );
+    for (final o in active) {
+      if (o.listingId != null && o.listingId == listing.id) {
         targetOrder = o;
         break;
       }
