@@ -348,7 +348,7 @@ class _EscrowPaymentPageState extends State<EscrowPaymentPage> {
     final rawAmount = currentOrder?.harga ?? demo.amount;
     final amount = formatRupiah(rawAmount);
     final providerName =
-        currentOrder?.namaLawanTransaksi?.split(' ').first ?? 'Salma';
+        currentOrder?.namaLawanTransaksi?.split(' ').first ?? 'Mitra';
 
     final myId = AuthSession.instance.userId;
     final lawanRole = (currentOrder?.peranLawanTransaksi ?? '').toLowerCase();

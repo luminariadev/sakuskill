@@ -216,7 +216,7 @@ class _OrderCreatePageState extends State<OrderCreatePage> {
             fieldKey: const Key('order-title'),
             controller: _title,
             label: 'Judul Kebutuhan',
-            hint: 'Contoh: Install Ulang Windows 11 + Office di Cibiru',
+            hint: 'Tuliskan judul kebutuhan Anda',
             errorText: _validateTitle(),
             onChanged: (_) => setState(() {}),
           ),

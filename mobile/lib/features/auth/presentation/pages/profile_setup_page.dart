@@ -202,7 +202,7 @@ class _ProfileSetupPageState extends State<ProfileSetupPage> {
           const Text('Tambah Tag Keahlian', style: AppTypography.subheading),
           SakuTextField(
             controller: controller,
-            hint: 'mis. Fotografi Produk',
+            hint: 'Masukkan nama keahlian',
             textInputAction: TextInputAction.done,
           ),
           SakuButton(
@@ -513,7 +513,7 @@ class _ProfileSetupPageState extends State<ProfileSetupPage> {
             fieldKey: const Key('profile-link'),
             controller: _linkCtrl,
             label: 'Tautan Portofolio (Opsional)',
-            hint: 'https://behance.net/nama-anda',
+            hint: 'https://... (tautan portofolio)',
             keyboardType: TextInputType.url,
             validator: SakuValidators.optional(SakuValidators.httpsUrl()),
           ),

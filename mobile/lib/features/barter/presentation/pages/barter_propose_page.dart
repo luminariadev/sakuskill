@@ -630,7 +630,7 @@ class _BarterProposePageState extends State<BarterProposePage> {
             key: const Key('barter-portfolio-input'),
             controller: _portfolioCtrl,
             label: 'Tautan Portofolio Karya (Opsional)',
-            hint: 'https://behance.net/karya-anda',
+            hint: 'https://... (tautan portofolio)',
             keyboardType: TextInputType.url,
             validator: SakuValidators.optional(SakuValidators.httpsUrl()),
           ),

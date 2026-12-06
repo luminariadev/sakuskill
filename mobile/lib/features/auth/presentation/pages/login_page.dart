@@ -108,7 +108,7 @@ class _LoginPageState extends State<LoginPage> {
             fieldKey: const Key('login-id'),
             controller: _id,
             label: 'Email / No. WhatsApp',
-            hint: 'salma@gmail.com',
+            hint: 'Masukkan email atau no. WhatsApp',
             keyboardType: TextInputType.emailAddress,
             textInputAction: TextInputAction.next,
             errorText: _failed ? '' : null,
