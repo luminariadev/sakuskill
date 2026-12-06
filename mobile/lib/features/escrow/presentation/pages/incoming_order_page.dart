@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'escrow_payment_page.dart';
@@ -6,6 +8,7 @@ import '../../../../core/demo/demo_data.dart';
 import '../../../../core/di/app_dependencies.dart';
 import '../../../../core/motion/saku_motion.dart';
 import '../../../../core/navigation/app_router.dart';
+import '../../../../core/state/account_finance_store.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utils/formatters.dart';
@@ -32,7 +35,21 @@ class IncomingOrderPage extends StatefulWidget {
 
 class _IncomingOrderPageState extends State<IncomingOrderPage> {
   bool _processing = false;
+  bool _initialSynced = false;
   EscrowOrderModel? _refreshedOrder;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_initialSynced || AppConfig.useMockData) return;
+    _initialSynced = true;
+    final order = _resolveOrder(context);
+    if (order != null && order.orderId.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _refreshOrder(order, silent: true);
+      });
+    }
+  }
 
   EscrowOrderModel? _resolveOrder(BuildContext context) {
     if (_refreshedOrder != null) return _refreshedOrder;
@@ -42,20 +59,24 @@ class _IncomingOrderPageState extends State<IncomingOrderPage> {
   }
 
   /// GET /api/v1/orders/:id — menyegarkan status terbaru pesanan dari backend
-  Future<void> _refreshOrder(EscrowOrderModel? currentOrder) async {
+  Future<void> _refreshOrder(
+    EscrowOrderModel? currentOrder, {
+    bool silent = false,
+  }) async {
     if (_processing || currentOrder == null || currentOrder.orderId.isEmpty) {
       return;
     }
-    setState(() => _processing = true);
+    if (!silent) setState(() => _processing = true);
     try {
-      final remote = EscrowRemoteDataSource(
-        tokenProvider: () async => AuthSession.instance.accessToken,
-      );
-      final detail = await remote.fetchOrderDetail(currentOrder.orderId);
+      final res = await AppScope.of(context)
+          .escrowRepository
+          .fetchOrderDetail(currentOrder.orderId);
       if (!mounted) return;
-      setState(() => _refreshedOrder = detail);
+      if (!res.isFallback) {
+        setState(() => _refreshedOrder = res.data);
+      }
     } on EscrowException catch (e) {
-      if (!mounted) return;
+      if (!mounted || silent) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(e.message),
@@ -63,15 +84,20 @@ class _IncomingOrderPageState extends State<IncomingOrderPage> {
         ),
       );
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || silent) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Gagal menyegarkan status pesanan: $e'),
+          content: Text(
+            friendlyErrorMessage(
+              e,
+              fallback: 'Gagal menyegarkan status pesanan. Periksa koneksi Anda.',
+            ),
+          ),
           backgroundColor: Colors.red.shade700,
         ),
       );
     } finally {
-      if (mounted) setState(() => _processing = false);
+      if (mounted && !silent) setState(() => _processing = false);
     }
   }
 
@@ -84,6 +110,7 @@ class _IncomingOrderPageState extends State<IncomingOrderPage> {
 
     try {
       final result = await repo.startWork(currentOrder.orderId);
+      unawaited(AccountFinanceStore.instance.refreshLive(escrowRepository: repo));
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -102,7 +129,9 @@ class _IncomingOrderPageState extends State<IncomingOrderPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Gagal memulai pekerjaan: $e'),
+          content: Text(
+            friendlyErrorMessage(e, fallback: 'Gagal memulai pekerjaan.'),
+          ),
           backgroundColor: Colors.red.shade700,
         ),
       );
@@ -152,7 +181,9 @@ class _IncomingOrderPageState extends State<IncomingOrderPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Gagal menyetujui pesanan: $e'),
+          content: Text(
+            friendlyErrorMessage(e, fallback: 'Gagal menyetujui pesanan.'),
+          ),
           backgroundColor: Colors.red.shade700,
         ),
       );
@@ -214,7 +245,9 @@ class _IncomingOrderPageState extends State<IncomingOrderPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Gagal menolak pesanan: $e'),
+          content: Text(
+            friendlyErrorMessage(e, fallback: 'Gagal menolak pesanan.'),
+          ),
           backgroundColor: Colors.red.shade700,
         ),
       );
@@ -265,7 +298,9 @@ class _IncomingOrderPageState extends State<IncomingOrderPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Gagal membatalkan pesanan: $e'),
+          content: Text(
+            friendlyErrorMessage(e, fallback: 'Gagal membatalkan pesanan.'),
+          ),
           backgroundColor: Colors.red.shade700,
         ),
       );
@@ -302,15 +337,9 @@ class _IncomingOrderPageState extends State<IncomingOrderPage> {
     final session = AuthSession.instance;
 
     // Tentukan apakah pengguna aktif adalah Penyedia Jasa pada pesanan ini
-    final lawanRole = (currentOrder?.peranLawanTransaksi ?? '').toLowerCase();
     final bool isProviderRole = widget.isProviderView ??
-        (currentOrder != null && session.id != null
-            ? currentOrder.penyediaId == session.id
-            : (lawanRole.contains('pelanggan')
-                ? true
-                : (lawanRole.contains('penyedia')
-                    ? false
-                    : (session.isLoggedIn ? session.isProvider : true))));
+        (currentOrder?.isCurrentUserProvider() ??
+            (session.isLoggedIn ? session.isProvider : true));
 
     final statusKode = (currentOrder?.statusKode ?? 'submitted').toLowerCase();
     final isSubmitted =
@@ -348,8 +377,11 @@ class _IncomingOrderPageState extends State<IncomingOrderPage> {
         ? rawAttachment.trim()
         : (currentOrder == null ? 'Foto_Ayam_Bakar.jpg' : null);
 
-    final counterpartyName =
-        currentOrder?.namaLawanTransaksi ?? 'Dimas (Katering Berkah Cibiru)';
+    final counterpartyName = currentOrder?.opponentDisplayName(
+          session.userId,
+          isProviderRole ? 'Pelanggan SakuSkill' : 'Penyedia Jasa',
+        ) ??
+        'Dimas (Katering Berkah Cibiru)';
     final counterpartyShortName = counterpartyName.split(' ').first;
 
     return SakuScreen(
@@ -383,9 +415,11 @@ class _IncomingOrderPageState extends State<IncomingOrderPage> {
             children: [
               PersonRow(
                 name: counterpartyName,
-                subtitle: isProviderRole
-                    ? 'Pelanggan · Cibiru, Bandung'
-                    : 'Penyedia Jasa · Cibiru, Bandung',
+                subtitle: currentOrder != null
+                    ? '${currentOrder.opponentRoleLabel()} · $orderCode'
+                    : (isProviderRole
+                        ? 'Pelanggan · Cibiru, Bandung'
+                        : 'Penyedia Jasa · Cibiru, Bandung'),
               ),
               Text(
                 serviceTitle,

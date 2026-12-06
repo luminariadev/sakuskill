@@ -99,6 +99,17 @@ class _ActivityPageState extends State<ActivityPage> {
     }
   }
 
+  Future<void> _reloadAfterNavigation() async {
+    if (!mounted) return;
+    await _loadOrders(silent: true);
+    if (!mounted) return;
+    unawaited(
+      AccountFinanceStore.instance.refreshLive(
+        escrowRepository: AppScope.of(context).escrowRepository,
+      ),
+    );
+  }
+
   void _openOrder(EscrowOrderModel order, {required bool asProvider}) {
     final status = order.statusKode.toLowerCase();
     final isPrePayment = status == 'requested' ||
@@ -110,15 +121,28 @@ class _ActivityPageState extends State<ActivityPage> {
 
     if (isPrePayment) {
       if (order.bolehLanjutInProgress) {
-        Navigator.of(context)
-            .pushNamed(AppRoutes.tracking, arguments: order)
-            .then((_) => _loadOrders());
+        if (asProvider) {
+          Navigator.of(context)
+              .push(
+                MaterialPageRoute(
+                  builder: (_) => IncomingOrderPage(
+                    order: order,
+                    isProviderView: true,
+                  ),
+                ),
+              )
+              .then((_) => _reloadAfterNavigation());
+        } else {
+          Navigator.of(context)
+              .pushNamed(AppRoutes.tracking, arguments: order)
+              .then((_) => _reloadAfterNavigation());
+        }
         return;
       }
       if (!asProvider && (status == 'accepted' || status == 'disepakati')) {
         Navigator.of(context)
             .pushNamed(AppRoutes.payment, arguments: order)
-            .then((_) => _loadOrders());
+            .then((_) => _reloadAfterNavigation());
         return;
       }
       Navigator.of(context)
@@ -130,14 +154,18 @@ class _ActivityPageState extends State<ActivityPage> {
               ),
             ),
           )
-          .then((_) => _loadOrders());
+          .then((_) => _reloadAfterNavigation());
+    } else if (status == 'completed' || status == 'selesai') {
+      Navigator.of(context)
+          .pushNamed(AppRoutes.orderDone, arguments: order)
+          .then((_) => _reloadAfterNavigation());
     } else {
       Navigator.of(context)
           .pushNamed(
             asProvider ? AppRoutes.workroom : AppRoutes.tracking,
             arguments: order,
           )
-          .then((_) => _loadOrders());
+          .then((_) => _reloadAfterNavigation());
     }
   }
 
@@ -337,6 +365,12 @@ class _ActivityPageState extends State<ActivityPage> {
       return asProvider
           ? 'Menunggu Pembayaran Pelanggan'
           : 'Bayar Sekarang (Escrow)';
+    }
+    if (s == 'completed' || s == 'selesai') {
+      if (asProvider || order.sudahDiulas) {
+        return 'Lihat Ringkasan Pesanan';
+      }
+      return 'Lihat Ringkasan & Ulasan';
     }
     if (s == 'cancelled' || s == 'rejected') {
       return 'Lihat Riwayat Pesanan';
@@ -604,7 +638,8 @@ class _LiveOrderCard extends StatelessWidget {
       case 'completion_requested':
         return 2;
       case 'completed':
-        return 3;
+      case 'selesai':
+        return 4;
       default:
         return 0;
     }
@@ -652,7 +687,7 @@ class _LiveOrderCard extends StatelessWidget {
     final s = order.statusKode.toLowerCase();
     final isTerminated = s == 'cancelled' || s == 'rejected';
     final notice = _deadlineNotice();
-    final name = order.namaLawanTransaksi ?? 'Pengguna SakuSkill';
+    final name = order.opponentDisplayName(null, 'Pengguna SakuSkill');
     final partnerId = asProvider ? (order.pelangganId ?? '') : (order.penyediaId ?? '');
 
     return SakuCard(

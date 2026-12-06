@@ -49,6 +49,18 @@ class OrdersRepository {
     return this.findById(rows[0].order_id);
   }
 
+  _buildDeliverable(row) {
+    if (!row || (!row.tautan_berkas && !row.catatan_penyedia && !row.mockup_url)) {
+      return null;
+    }
+    return {
+      tautan_berkas: row.tautan_berkas || null,
+      catatan_penyedia: row.catatan_penyedia || null,
+      mockup_url: row.mockup_url || null,
+      dikirim_pada: row.deliverable_dikirim_pada || null,
+    };
+  }
+
   async findById(orderId) {
     const sql = `
       SELECT
@@ -66,6 +78,10 @@ class OrdersRepository {
         o.status_pesanan,
         o.status_kode,
         o.alasan_pembatalan,
+        o.tautan_berkas,
+        o.catatan_penyedia,
+        o.mockup_url,
+        o.deliverable_dikirim_pada,
         o.dikonfirmasi_selesai_pada,
         o.dibuat_pada,
         o.diubah_pada,
@@ -114,6 +130,7 @@ class OrdersRepository {
       proposals,
       reviews,
       active_time_extension: extensions[0] || null,
+      deliverable: this._buildDeliverable(order),
     };
   }
 
@@ -138,18 +155,53 @@ class OrdersRepository {
       'SELECT',
       '  o.order_id, o.listing_id, o.pelanggan_id, o.penyedia_id,',
       '  o.snapshot_judul, o.snapshot_harga, o.ruang_lingkup,',
+      '  o.catatan_kebutuhan, o.tautan_berkas, o.catatan_penyedia, o.mockup_url,',
+      '  o.deliverable_dikirim_pada, o.dikonfirmasi_selesai_pada,',
       '  o.harga_kesepakatan, o.tenggat_pekerjaan,',
       '  o.status_pesanan, o.status_kode, o.dibuat_pada, o.diubah_pada,',
-      '  up.nama AS nama_pelanggan, uj.nama AS nama_penyedia',
+      '  up.nama AS nama_pelanggan, uj.nama AS nama_penyedia,',
+      '  p.payment_id, p.status_kode AS payment_status_kode,',
+      '  p.status_pembayaran, p.metode_simulasi, p.nominal AS payment_nominal,',
+      '  EXISTS (',
+      '    SELECT 1 FROM reviews r',
+      '    WHERE r.order_id = o.order_id AND r.pemberi_id = o.pelanggan_id',
+      '  ) AS sudah_diulas',
       'FROM orders o',
       'JOIN users up ON up.user_id = o.pelanggan_id',
       'JOIN users uj ON uj.user_id = o.penyedia_id',
+      'LEFT JOIN payments p ON p.order_id = o.order_id',
       'WHERE ' + where.join(' AND '),
       'ORDER BY o.dibuat_pada DESC;'
     ].join('\n');
 
     const { rows } = await db.query(sql, params);
-    return rows;
+    return rows.map((row) => {
+      const isProvider = row.penyedia_id === userId;
+      const isPaid = row.payment_status_kode === 'success';
+      return {
+        ...row,
+        lawan_transaksi: {
+          user_id: isProvider ? row.pelanggan_id : row.penyedia_id,
+          nama: isProvider ? row.nama_pelanggan : row.nama_penyedia,
+          peran: isProvider ? 'Pelanggan' : 'Penyedia Jasa',
+        },
+        payment: row.payment_status_kode
+          ? {
+              payment_id: row.payment_id,
+              status_kode: row.payment_status_kode,
+              status_pembayaran: row.status_pembayaran,
+              metode_simulasi: row.metode_simulasi,
+              nominal: row.payment_nominal ?? row.harga_kesepakatan,
+              relasi_order: {
+                boleh_lanjut_in_progress: isPaid,
+              },
+            }
+          : null,
+        deliverable: this._buildDeliverable(row),
+        reviews: row.sudah_diulas ? [{ reviewed: true }] : [],
+        sudah_diulas: Boolean(row.sudah_diulas),
+      };
+    });
   }
 
   async addProposal({ orderId, pengajuId, hargaTawaran, deskripsiRuangLingkup, tenggatUsulan }) {
@@ -191,6 +243,10 @@ class OrdersRepository {
     tenggatPekerjaan,
     alasanPembatalan,
     markCompletedNow,
+    tautanBerkas,
+    catatanPenyedia,
+    mockupUrl,
+    markDeliverableNow,
   }) {
     const sql = `
       UPDATE orders
@@ -202,6 +258,10 @@ class OrdersRepository {
           tenggat_pekerjaan = COALESCE($5, tenggat_pekerjaan),
           alasan_pembatalan = COALESCE($6, alasan_pembatalan),
           dikonfirmasi_selesai_pada = CASE WHEN $7::boolean THEN NOW() ELSE dikonfirmasi_selesai_pada END,
+          tautan_berkas = COALESCE($9, tautan_berkas),
+          catatan_penyedia = COALESCE($10, catatan_penyedia),
+          mockup_url = COALESCE($11, mockup_url),
+          deliverable_dikirim_pada = CASE WHEN $12::boolean THEN NOW() ELSE deliverable_dikirim_pada END,
           diubah_pada = NOW()
       WHERE order_id = $8;
     `;
@@ -214,6 +274,10 @@ class OrdersRepository {
       alasanPembatalan ?? null,
       Boolean(markCompletedNow),
       orderId,
+      tautanBerkas ?? null,
+      catatanPenyedia ?? null,
+      mockupUrl ?? null,
+      Boolean(markDeliverableNow),
     ]);
 
     if (statusKode === 'accepted') {

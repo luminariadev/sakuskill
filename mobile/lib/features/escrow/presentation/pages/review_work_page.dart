@@ -91,7 +91,12 @@ class _ReviewWorkPageState extends State<ReviewWorkPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Gagal mengonfirmasi penyelesaian: $e'),
+          content: Text(
+            friendlyErrorMessage(
+              e,
+              fallback: 'Gagal mengonfirmasi penyelesaian.',
+            ),
+          ),
           backgroundColor: Colors.red.shade700,
         ),
       );
@@ -151,7 +156,9 @@ class _ReviewWorkPageState extends State<ReviewWorkPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Gagal mengirim permintaan revisi: $e'),
+          content: Text(
+            friendlyErrorMessage(e, fallback: 'Gagal mengirim permintaan revisi.'),
+          ),
           backgroundColor: Colors.red.shade700,
         ),
       );
@@ -169,7 +176,8 @@ class _ReviewWorkPageState extends State<ReviewWorkPage> {
     final serviceTitle =
         currentOrder?.judulLayanan ?? 'Desain Spanduk Toko Katering Berkah';
     final amount = currentOrder?.harga ?? demo.amount;
-    final providerName = currentOrder?.namaLawanTransaksi ?? demo.provider;
+    final providerName = currentOrder?.opponentDisplayName(null, demo.provider) ??
+        demo.provider;
     final providerFirstName = providerName.split(' ').first;
 
     final deliverableLink = (currentOrder?.tautanBerkas != null &&

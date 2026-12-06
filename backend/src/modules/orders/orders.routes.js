@@ -4,6 +4,7 @@ const { authenticate } = require('../../middlewares/auth.middleware');
 const {
   createOrderSchema,
   orderIdParamSchema,
+  requestCompletionSchema,
   createProposalSchema,
   acceptOrderSchema,
   reasonBodySchema,
@@ -45,7 +46,7 @@ router.post('/:id/start', validateRequest(orderIdParamSchema), (req, res, next) 
   ordersController.startWork(req, res, next)
 );
 
-router.post('/:id/request-completion', validateRequest(orderIdParamSchema), (req, res, next) =>
+router.post('/:id/request-completion', validateRequest(requestCompletionSchema), (req, res, next) =>
   ordersController.requestCompletion(req, res, next)
 );
 

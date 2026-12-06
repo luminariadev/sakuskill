@@ -48,6 +48,31 @@ class OrdersService {
     return { isCustomer, isProvider, isAdmin };
   }
 
+  buildOpponent(order, viewerUserId) {
+    if (!order || !viewerUserId) return null;
+    if (order.penyedia_id === viewerUserId) {
+      return { user_id: order.pelanggan_id, nama: order.nama_pelanggan, peran: 'Pelanggan' };
+    }
+    if (order.pelanggan_id === viewerUserId) {
+      return { user_id: order.penyedia_id, nama: order.nama_penyedia, peran: 'Penyedia Jasa' };
+    }
+    return null;
+  }
+
+  async withOrderContext(order, viewerUserId, paymentOverride) {
+    if (!order) return order;
+    const lawan_transaksi = this.buildOpponent(order, viewerUserId);
+    const payment =
+      paymentOverride !== undefined
+        ? paymentOverride
+        : await paymentsRepository.findByOrderId(order.order_id);
+    return {
+      ...order,
+      ...(lawan_transaksi ? { lawan_transaksi } : {}),
+      payment,
+    };
+  }
+
   async createOrder(userId, payload) {
     const gig = await ordersRepository.findGigForOrder(payload.listing_id);
     if (!gig || gig.status !== 'Aktif') {
@@ -99,7 +124,7 @@ class OrdersService {
       statusSesudah: 'requested',
     });
 
-    return created;
+    return this.withOrderContext(created, userId, null);
   }
 
   async listMyOrders(userId, query = {}) {
@@ -112,8 +137,7 @@ class OrdersService {
       throw new AppError('Data order tidak ditemukan.', 404, 'ORDER_NOT_FOUND');
     }
     this.assertParticipant(order, user);
-    const payment = await paymentsRepository.findByOrderId(orderId);
-    return { ...order, payment };
+    return this.withOrderContext(order, user.user_id);
   }
 
   async submitProposal(orderId, user, payload) {
@@ -155,7 +179,7 @@ class OrdersService {
       statusSesudah: isAppealProposal ? order.status_kode : 'negotiating',
     });
 
-    return updated;
+    return this.withOrderContext(updated, user.user_id);
   }
 
   async transitionStatus(orderId, user, targetStatusInput, extraPayload = {}) {
@@ -264,6 +288,10 @@ class OrdersService {
         : undefined,
       alasanPembatalan: extraPayload.alasan,
       markCompletedNow: normalizedTarget === 'completed',
+      tautanBerkas: extraPayload.tautan_berkas,
+      catatanPenyedia: extraPayload.catatan_penyedia,
+      mockupUrl: extraPayload.mockup_url,
+      markDeliverableNow: normalizedTarget === 'completion_requested',
     });
 
     if (normalizedTarget === 'completed') {
@@ -280,8 +308,7 @@ class OrdersService {
       statusSesudah: normalizedTarget,
     });
 
-    const latestPayment = await paymentsRepository.findByOrderId(orderId);
-    return { ...updated, payment: latestPayment };
+    return this.withOrderContext(updated, user.user_id);
   }
 
   async createReview(orderId, user, payload) {
@@ -394,8 +421,7 @@ class OrdersService {
       statusSesudah: order.status_kode,
     });
 
-    const payment = await paymentsRepository.findByOrderId(orderId);
-    return { ...updated, payment };
+    return this.withOrderContext(updated, user.user_id);
   }
 
   async decideTimeExtension(orderId, user, { disetujui }) {
@@ -437,8 +463,7 @@ class OrdersService {
       statusSesudah: order.status_kode,
     });
 
-    const payment = await paymentsRepository.findByOrderId(orderId);
-    return { ...updated, payment };
+    return this.withOrderContext(updated, user.user_id);
   }
 }
 

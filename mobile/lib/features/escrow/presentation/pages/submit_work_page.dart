@@ -7,6 +7,7 @@ import '../../../../core/motion/saku_motion.dart';
 import '../../../../core/navigation/app_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/saku_buttons.dart';
 import '../../../../core/widgets/saku_form.dart';
 import '../../../../core/widgets/saku_screen.dart';
@@ -113,7 +114,9 @@ class _SubmitWorkPageState extends State<SubmitWorkPage> {
       setState(() => _submitting = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Gagal mengirim hasil kerja: $e'),
+          content: Text(
+            friendlyErrorMessage(e, fallback: 'Gagal mengirim hasil kerja.'),
+          ),
           backgroundColor: Colors.red.shade700,
         ),
       );
@@ -125,6 +128,11 @@ class _SubmitWorkPageState extends State<SubmitWorkPage> {
     final valid = _linkValid;
     final currentOrder = _resolveOrder(context);
     final orderCode = currentOrder?.kodePesanan ?? '#SK-2026-091';
+    final statusKode = (currentOrder?.statusKode ?? 'in_progress').toLowerCase();
+    final canSubmitStatus = currentOrder == null ||
+        statusKode == 'in_progress' ||
+        statusKode == 'accepted' ||
+        statusKode == 'disepakati';
 
     return SakuScreen(
       background: AppColors.canvasLight,
@@ -138,59 +146,93 @@ class _SubmitWorkPageState extends State<SubmitWorkPage> {
             color: AppColors.textSecondary,
           ),
         ),
-        SakuTextField(
-          fieldKey: const Key('submit-link'),
-          controller: _link,
-          label: 'Tautan Berkas Akhir (Google Drive)',
-          keyboardType: TextInputType.url,
-          maxLines: 3,
-          onChanged: (_) => setState(() {}),
-        ),
-        AnimatedSwitcher(
-          duration: SakuMotion.base,
-          child: InfoBox(
-            key: ValueKey(valid),
-            text: valid
-                ? '✓ Tautan Valid'
-                : 'Tautan harus diawali https:// dan mengarah ke berkas yang bisa dibuka klien.',
-            tone: valid ? SakuTone.success : SakuTone.danger,
+        if (!canSubmitStatus) ...[
+          InfoBox(
+            text: statusKode == 'completed' || statusKode == 'selesai'
+                ? 'Pesanan ini sudah berstatus Selesai dan dana escrow telah dilepas ke dompet Anda. Bukti hasil kerja tidak perlu dikirim ulang.'
+                : 'Bukti hasil kerja untuk pesanan ini sudah dikirim (status: ${currentOrder.statusPesanan}) dan sedang menunggu pemeriksaan pelanggan.',
+            tone: SakuTone.success,
             fontWeight: FontWeight.w500,
           ),
-        ),
-        SakuTextField(
-          controller: _notes,
-          label: 'Catatan Penyelesaian',
-          hint: 'Ringkasan hasil pekerjaan, format berkas, atau catatan penting untuk klien...',
-          minLines: 3,
-          maxLines: 6,
-        ),
-        if (AppConfig.useMockData) ...[
-          const Text('Unggah Mockup Screenshot', style: AppTypography.label),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(10),
-            child: SizedBox(
-              height: 118,
-              width: double.infinity,
-              child: Image.asset(DemoAssets.spandukBerkah, fit: BoxFit.cover),
+          if (currentOrder.tautanBerkas != null &&
+              currentOrder.tautanBerkas!.trim().isNotEmpty)
+            InfoBox(
+              text: 'Tautan terkirim: ${currentOrder.tautanBerkas!.trim()}',
+              tone: SakuTone.neutral,
+              fontWeight: FontWeight.w500,
+            ),
+          SakuButton(
+            label: 'Kembali',
+            variant: SakuButtonVariant.outline,
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+        ] else ...[
+          SakuTextField(
+            fieldKey: const Key('submit-link'),
+            controller: _link,
+            label: 'Tautan Berkas Akhir (Google Drive)',
+            hint: 'https://drive.google.com/...',
+            keyboardType: TextInputType.url,
+            maxLines: 3,
+            onChanged: (_) => setState(() {}),
+          ),
+          AnimatedSwitcher(
+            duration: SakuMotion.base,
+            child: InfoBox(
+              key: ValueKey('${valid}_${_link.text.trim().isEmpty}'),
+              text: valid
+                  ? '✓ Tautan HTTPS valid & siap diperiksa pelanggan.'
+                  : _link.text.trim().isEmpty
+                      ? 'Masukkan tautan berkas/pratinjau Google Drive berawalan https:// agar pelanggan dapat meninjau sebelum dana dilepas.'
+                      : 'Tautan harus diawali https:// (contoh: https://drive.google.com/...).',
+              tone: valid
+                  ? SakuTone.success
+                  : (_link.text.trim().isEmpty
+                      ? SakuTone.neutral
+                      : SakuTone.danger),
+              fontWeight: FontWeight.w500,
             ),
           ),
+          SakuTextField(
+            controller: _notes,
+            label: 'Catatan Penyelesaian',
+            hint: 'Ringkasan hasil pekerjaan, format berkas, atau catatan penting untuk klien...',
+            minLines: 3,
+            maxLines: 6,
+          ),
+          const InfoBox(
+            text: 'Tips keamanan berkas: Untuk mencegah penyalahgunaan sebelum konfirmasi selesai, gunakan file pratinjau/watermark atau akses View Only, lalu buka akses penuh setelah pesanan disetujui.',
+            tone: SakuTone.escrow,
+            fontWeight: FontWeight.w500,
+          ),
+          if (AppConfig.useMockData) ...[
+            const Text('Unggah Mockup Screenshot', style: AppTypography.label),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: SizedBox(
+                height: 118,
+                width: double.infinity,
+                child: Image.asset(DemoAssets.spandukBerkah, fit: BoxFit.cover),
+              ),
+            ),
+          ],
+          SakuCheckRow(
+            value: _confirmed,
+            onChanged: (v) => setState(() => _confirmed = v),
+            label: 'Saya telah memeriksa hasil pekerjaan dan menyelesaikannya sesuai '
+                'instruksi brief.',
+            fontSize: 12,
+          ),
+          SakuButton(
+            key: const Key('submit-work'),
+            label: _submitting
+                ? 'Mengirim Hasil Kerja...'
+                : 'Ajukan Penyelesaian & Minta Pencairan Dana',
+            onPressed: valid && _confirmed && !_submitting
+                ? () => _submitDeliverable(currentOrder)
+                : null,
+          ),
         ],
-        SakuCheckRow(
-          value: _confirmed,
-          onChanged: (v) => setState(() => _confirmed = v),
-          label: 'Saya telah memeriksa hasil pekerjaan dan menyelesaikannya sesuai '
-              'instruksi brief.',
-          fontSize: 12,
-        ),
-        SakuButton(
-          key: const Key('submit-work'),
-          label: _submitting
-              ? 'Mengirim Hasil Kerja...'
-              : 'Ajukan Penyelesaian & Minta Pencairan Dana',
-          onPressed: valid && _confirmed && !_submitting
-              ? () => _submitDeliverable(currentOrder)
-              : null,
-        ),
       ],
     );
   }

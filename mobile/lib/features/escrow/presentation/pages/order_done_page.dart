@@ -13,6 +13,7 @@ import '../../../../core/widgets/saku_form.dart';
 import '../../../../core/widgets/saku_screen.dart';
 import '../../../../core/widgets/saku_surfaces.dart';
 import '../../../../core/widgets/saku_transaction.dart';
+import '../../../auth/data/auth_session.dart';
 import '../../data/datasources/escrow_remote_data_source.dart';
 import '../../data/models/escrow_order_model.dart';
 
@@ -99,7 +100,9 @@ class _OrderDonePageState extends State<OrderDonePage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Gagal mengirim ulasan: $e'),
+          content: Text(
+            friendlyErrorMessage(e, fallback: 'Gagal mengirim ulasan.'),
+          ),
           backgroundColor: Colors.red.shade700,
         ),
       );
@@ -118,7 +121,14 @@ class _OrderDonePageState extends State<OrderDonePage> {
         (currentOrder?.statusEscrow ?? 'Dana Dilepas ke Penyedia (Simulasi)')
             .toUpperCase();
     final amount = currentOrder?.harga ?? demo.amount;
-    final providerName = currentOrder?.namaLawanTransaksi ?? demo.provider;
+    final isProviderRole =
+        currentOrder?.isCurrentUserProvider(AuthSession.instance.userId) ??
+            false;
+    final counterpartyName = currentOrder?.opponentDisplayName(
+          AuthSession.instance.userId,
+          isProviderRole ? 'Pelanggan SakuSkill' : demo.provider,
+        ) ??
+        demo.provider;
     final alreadyReviewed = currentOrder?.sudahDiulas ?? false;
 
     return SakuScreen(
@@ -156,7 +166,9 @@ class _OrderDonePageState extends State<OrderDonePage> {
                 fontWeight: FontWeight.w500,
               ),
               Text(
-                'Dana telah diteruskan ke Saldo Dompet $providerName.',
+                isProviderRole
+                    ? 'Dana telah diteruskan ke Saldo Dompet Anda.'
+                    : 'Dana telah diteruskan ke Saldo Dompet $counterpartyName.',
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontSize: 13,
@@ -167,9 +179,9 @@ class _OrderDonePageState extends State<OrderDonePage> {
             ],
           ),
         ),
-        if (!alreadyReviewed) ...[
+        if (!isProviderRole && !alreadyReviewed) ...[
           Text(
-            'Berikan Penilaian untuk\n$providerName',
+            'Berikan Penilaian untuk\n$counterpartyName',
             style: const TextStyle(
               fontSize: 16,
               height: 22 / 16,
@@ -193,8 +205,10 @@ class _OrderDonePageState extends State<OrderDonePage> {
             onPressed: _submitting ? null : () => _submitReview(currentOrder),
           ),
         ] else ...[
-          const InfoBox(
-            text: 'Anda sudah mengirimkan ulasan untuk transaksi ini.',
+          InfoBox(
+            text: isProviderRole
+                ? 'Transaksi selesai dengan $counterpartyName. Terima kasih telah menjaga kualitas layanan di SakuSkill.'
+                : 'Anda sudah mengirimkan ulasan untuk transaksi ini.',
             tone: SakuTone.neutral,
           ),
           SakuButton(

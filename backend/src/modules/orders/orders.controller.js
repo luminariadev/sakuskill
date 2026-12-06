@@ -116,7 +116,8 @@ class OrdersController {
       const updated = await ordersService.transitionStatus(
         req.validated.params.id,
         req.user,
-        'completion_requested'
+        'completion_requested',
+        req.validated.body
       );
       return sendSuccess(res, {
         statusCode: 200,

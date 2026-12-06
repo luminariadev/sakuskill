@@ -149,7 +149,12 @@ class _OrderCreatePageState extends State<OrderCreatePage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Terjadi kesalahan tak terduga: $e'),
+          content: Text(
+            friendlyErrorMessage(
+              e,
+              fallback: 'Terjadi kesalahan saat membuat pesanan.',
+            ),
+          ),
           backgroundColor: Colors.red.shade700,
         ),
       );

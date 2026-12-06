@@ -497,8 +497,11 @@ class _MyServicesPageState extends State<MyServicesPage> {
                                     if (ctx.mounted) {
                                       setSheetState(() {
                                         saving = false;
-                                        formError =
-                                            'Gagal terhubung ke server: $e';
+                                        formError = friendlyErrorMessage(
+                                          e,
+                                          fallback:
+                                              'Gagal terhubung ke server. Periksa koneksi Anda.',
+                                        );
                                       });
                                     }
                                   }

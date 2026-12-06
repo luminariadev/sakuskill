@@ -148,7 +148,9 @@ class _ComplaintPageState extends State<ComplaintPage> {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Gagal mengirim komplain: $e'),
+            content: Text(
+              friendlyErrorMessage(e, fallback: 'Gagal mengirim komplain.'),
+            ),
             backgroundColor: Colors.red.shade700,
           ),
         );

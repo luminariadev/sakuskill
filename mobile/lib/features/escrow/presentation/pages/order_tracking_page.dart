@@ -6,6 +6,7 @@ import '../../../../core/demo/demo_data.dart';
 import '../../../../core/di/app_dependencies.dart';
 import '../../../../core/motion/saku_motion.dart';
 import '../../../../core/navigation/app_router.dart';
+import '../../../../core/state/account_finance_store.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utils/formatters.dart';
@@ -107,44 +108,6 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
   }
 
   /// POST /api/v1/orders/:id/request-completion (Penyedia mengirim hasil kerja)
-  Future<void> _requestCompletion(EscrowOrderModel currentOrder) async {
-    if (_submittingAction) return;
-    setState(() => _submittingAction = true);
-    SakuMotion.tick();
-
-    final repo = AppScope.of(context).escrowRepository;
-    try {
-      await repo.requestCompletion(
-        orderId: currentOrder.orderId,
-        tautanBerkas:
-            'https://sakuskill.id/deliverables/${currentOrder.kodePesanan}',
-        catatanPenyedia: 'Hasil pekerjaan telah diunggah sesuai brief.',
-      );
-      await _syncLatestDetail();
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text(
-            'Hasil pekerjaan berhasil dikirim! Menunggu konfirmasi pelanggan.',
-          ),
-          backgroundColor: Colors.green.shade700,
-        ),
-      );
-    } on EscrowException catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(e.message),
-          backgroundColor: Colors.red.shade700,
-        ),
-      );
-    } finally {
-      if (mounted) setState(() => _submittingAction = false);
-    }
-  }
-
-  /// POST /api/v1/orders/:id/complete (Pelanggan konfirmasi selesai & lepas dana)
   Future<void> _confirmCompletion(EscrowOrderModel currentOrder) async {
     if (_submittingAction) return;
     setState(() => _submittingAction = true);
@@ -247,13 +210,15 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
     }
 
     final lines = <String>[];
-    if (currentOrder.deskripsiBrief != null &&
-        currentOrder.deskripsiBrief!.trim().isNotEmpty) {
-      lines.add('Brief: ${currentOrder.deskripsiBrief!.trim()}');
+    final desc = currentOrder.deskripsiBrief?.trim() ?? '';
+    final note = currentOrder.catatanBrief?.trim() ?? '';
+    if (desc.isNotEmpty) {
+      lines.add(desc.startsWith('Brief:') ? desc : 'Brief: $desc');
     }
-    if (currentOrder.catatanBrief != null &&
-        currentOrder.catatanBrief!.trim().isNotEmpty) {
-      lines.add('Catatan: ${currentOrder.catatanBrief!.trim()}');
+    if (note.isNotEmpty &&
+        note.toLowerCase() != desc.toLowerCase() &&
+        !desc.toLowerCase().contains(note.toLowerCase())) {
+      lines.add(note.startsWith('Catatan:') ? note : 'Catatan: $note');
     }
     if (currentOrder.lampiranKlien != null &&
         currentOrder.lampiranKlien!.trim().isNotEmpty) {
@@ -278,26 +243,28 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
         (currentOrder?.statusPesanan ?? 'Dikerjakan').toUpperCase();
     final statusEscrow = currentOrder?.statusEscrow ?? 'Dana Ditahan (Simulasi)';
     final amount = currentOrder?.harga ?? demo.amount;
-    final providerFullName =
-        currentOrder?.namaLawanTransaksi ?? demo.provider;
-    final providerFirstName = providerFullName.split(' ').first;
-    final serviceTitle = currentOrder?.judulLayanan ??
-        'Desain Spanduk Toko Katering Berkah (3×1 Meter)';
-
     final baseSeconds = currentOrder?.detikTersisa ??
         (const Duration(days: 2, hours: 14, minutes: 30).inSeconds);
+    final serviceTitle = currentOrder?.judulLayanan ??
+        'Desain Spanduk Toko Katering Berkah (3×1 Meter)';
     final remaining = Duration(seconds: baseSeconds.clamp(0, 31536000));
-    final remainingDays = remaining.inDays.clamp(1, 365);
+    final remainingTimeText = remaining.inDays >= 1
+        ? '${remaining.inDays} Hari'
+        : (remaining.inHours >= 1
+            ? '${remaining.inHours} Jam'
+            : '${remaining.inMinutes} Menit');
 
     final isPaid = currentOrder?.bolehLanjutInProgress ?? false;
     final pendingExt = currentOrder?.activeTimeExtension;
     final briefLines = _buildBriefLines(currentOrder);
-    final myId = AuthSession.instance.userId;
-    final lawanRole = (currentOrder?.peranLawanTransaksi ?? '').toLowerCase();
     final isProviderRole = currentOrder != null &&
-        ((currentOrder.penyediaId?.isNotEmpty == true && myId != null)
-            ? currentOrder.penyediaId!.toLowerCase() == myId.toLowerCase()
-            : lawanRole.contains('pelanggan'));
+        currentOrder.isCurrentUserProvider(AuthSession.instance.userId);
+    final counterpartyFullName = currentOrder?.opponentDisplayName(
+          AuthSession.instance.userId,
+          isProviderRole ? 'Pelanggan SakuSkill' : demo.provider,
+        ) ??
+        demo.provider;
+    final counterpartyFirstName = counterpartyFullName.split(' ').first;
     final showCustomerActions = AppConfig.useMockData || !isProviderRole;
     final showProviderActions = AppConfig.useMockData || isProviderRole;
 
@@ -344,7 +311,7 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
               Text(
                 isCancelled
                     ? 'STATUS: DIBATALKAN · DANA DIKEMBALIKAN KE DOMPET'
-                    : '✓  STATUS: $statusPesanan · DANA: ${statusEscrow.toUpperCase()}',
+                    : '✓  STATUS: $statusPesanan · ${statusEscrow.toUpperCase()}',
                 style: const TextStyle(
                   fontSize: 11,
                   height: 15 / 11,
@@ -359,7 +326,13 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
                         ? (isPaid
                             ? 'PEMBAYARAN LUNAS · SIAP DIKERJAKAN'
                             : 'MENUNGGU PEMBAYARAN PELANGGAN')
-                        : 'PESANAN DITANGANI OLEH ${providerFullName.toUpperCase()}'),
+                        : (isProviderRole
+                            ? (statusKode == 'completed'
+                                ? 'PESANAN SELESAI · DANA DILEPAS'
+                                : (statusKode == 'completion_requested'
+                                    ? 'MENUNGGU KONFIRMASI ${counterpartyFirstName.toUpperCase()}'
+                                    : 'DIKERJAKAN UNTUK ${counterpartyFullName.toUpperCase()}'))
+                            : 'PESANAN DITANGANI OLEH ${counterpartyFullName.toUpperCase()}')),
                 style: const TextStyle(
                   fontSize: 16,
                   height: 22 / 16,
@@ -387,11 +360,14 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
             const ('Pesanan Dibuat', TimelineState.done),
             const ('Diterima Penyedia', TimelineState.done),
             (
-              'Dana $statusEscrow',
+              statusEscrow,
               isPaid ? TimelineState.done : TimelineState.current,
             ),
             (
-              'Dikerjakan · Sisa Waktu $remainingDays Hari',
+              (statusKode == 'completion_requested' ||
+                      statusKode == 'completed')
+                  ? 'Dikerjakan Penyedia'
+                  : 'Dikerjakan · Sisa $remainingTimeText',
               statusKode == 'in_progress'
                   ? TimelineState.current
                   : (statusKode == 'completion_requested' ||
@@ -453,12 +429,21 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
           if (statusKode == 'in_progress') ...[
             if (showProviderActions) ...[
               SakuButton(
-                label: _submittingAction
-                    ? 'Mengirim Hasil...'
-                    : 'Kirim Hasil Kerja & Ajukan Selesai',
-                onPressed: _submittingAction
-                    ? null
-                    : () => _requestCompletion(currentOrder),
+                label: 'Kirim Bukti & Ajukan Selesai',
+                onPressed: () async {
+                  final repo = AppScope.of(context).escrowRepository;
+                  await Navigator.of(context).pushNamed(
+                    AppRoutes.submitWork,
+                    arguments: currentOrder,
+                  );
+                  await _syncLatestDetail();
+                  if (!mounted) return;
+                  unawaited(
+                    AccountFinanceStore.instance.refreshLive(
+                      escrowRepository: repo,
+                    ),
+                  );
+                },
               ),
               SakuButton(
                 label: 'Buka Ruang Pengerjaan / Ajukan Tambahan Waktu',
@@ -524,26 +509,30 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
             ),
         ],
 
-        if (!isCancelled)
+        if (!isCancelled && statusKode != 'completed')
           CountdownCard(
             key: ValueKey('${_extensionApproved}_${remaining.inSeconds}'),
-            label:
-                'ESTIMASI TENGGAT PENGERJAAN OLEH ${providerFirstName.toUpperCase()}',
+            label: isProviderRole
+                ? 'SISA TENGGAT PENGERJAAN ANDA'
+                : 'ESTIMASI TENGGAT PENGERJAAN OLEH ${counterpartyFirstName.toUpperCase()}',
             remaining: remaining,
             showDays: true,
-            note:
-                'Jaminan Escrow: Jika penyedia terlambat tanpa konfirmasi, Anda '
-                'berhak membatalkan dan menarik dana kembali.',
+            note: isProviderRole
+                ? 'Jaminan Escrow: Selesaikan dan kirim bukti hasil kerja sebelum tenggat berakhir.'
+                : 'Jaminan Escrow: Jika penyedia terlambat tanpa konfirmasi, Anda '
+                    'berhak membatalkan dan menarik dana kembali.',
           ),
         if (currentOrder != null &&
             pendingExt != null &&
             pendingExt.isPending &&
             statusKode == 'in_progress')
           StatusStrip(
-            '$providerFirstName mengajukan tambahan waktu +${pendingExt.tambahanJam} jam · Tinjau  ›',
+            isProviderRole
+                ? 'Permintaan tambahan waktu +${pendingExt.tambahanJam} jam menunggu persetujuan $counterpartyFirstName'
+                : '$counterpartyFirstName mengajukan tambahan waktu +${pendingExt.tambahanJam} jam · Tinjau  ›',
             tone: SakuTone.warning,
             bordered: true,
-            onTap: () => _reviewExtension(currentOrder),
+            onTap: isProviderRole ? null : () => _reviewExtension(currentOrder),
           ),
         SakuCard(
           child: Column(
@@ -560,9 +549,9 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
                 ),
               ),
               PersonRow(
-                name: providerFullName,
+                name: counterpartyFullName,
                 subtitle: currentOrder != null
-                    ? '${currentOrder.peranLawanTransaksi ?? 'Penyedia Jasa'} · $orderCode'
+                    ? '${currentOrder.opponentRoleLabel()} · $orderCode'
                     : '4.9 ★ · Desainer Grafis Cibiru',
                 asset: currentOrder == null ? demo.providerAsset : null,
               ),
@@ -614,7 +603,7 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
           ),
         ),
         SakuButton(
-          label: 'Buka Chat dengan $providerFirstName',
+          label: 'Buka Chat dengan $counterpartyFirstName',
           variant: SakuButtonVariant.outline,
           onPressed: () => Navigator.of(context).pushNamed(
             AppRoutes.orderChat,
@@ -628,7 +617,8 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
         ),
         if (currentOrder != null &&
             currentOrder.orderId.isNotEmpty &&
-            !isCancelled)
+            !isCancelled &&
+            statusKode != 'completed')
           SakuButton(
             label: 'Ajukan Komplain Transaksi',
             variant: SakuButtonVariant.outline,
@@ -637,7 +627,7 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
               arguments: currentOrder,
             ),
           ),
-        if (!isCancelled)
+        if (!isCancelled && statusKode != 'completed')
           SakuTextLink(
             'Lihat simulasi: penyedia terlambat  ›',
             color: AppColors.textSecondary,

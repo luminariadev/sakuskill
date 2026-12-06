@@ -199,7 +199,9 @@ class _WalletPageState extends State<WalletPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Gagal membuat sesi Top Up: $e'),
+          content: Text(
+            friendlyErrorMessage(e, fallback: 'Gagal membuat sesi Top Up.'),
+          ),
           backgroundColor: Colors.red.shade700,
         ),
       );
@@ -238,7 +240,9 @@ class _WalletPageState extends State<WalletPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Gagal mengecek status Top Up: $e'),
+          content: Text(
+            friendlyErrorMessage(e, fallback: 'Gagal mengecek status Top Up.'),
+          ),
           backgroundColor: Colors.red.shade700,
         ),
       );

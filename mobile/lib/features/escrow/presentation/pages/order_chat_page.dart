@@ -129,14 +129,7 @@ class _OrderChatPageState extends State<OrderChatPage> {
 
   bool _isProviderRole(EscrowOrderModel? order) {
     if (order == null) return false;
-    final myId = _resolveCurrentUserId(order);
-    if (order.penyediaId != null &&
-        order.penyediaId!.isNotEmpty &&
-        myId != null &&
-        myId.isNotEmpty) {
-      return order.penyediaId!.toLowerCase() == myId.toLowerCase();
-    }
-    return (order.peranLawanTransaksi ?? '').toLowerCase().contains('pelanggan');
+    return order.isCurrentUserProvider(_resolveCurrentUserId(order));
   }
 
   Future<void> _refreshOrderDetail(String orderId) async {
@@ -175,7 +168,9 @@ class _OrderChatPageState extends State<OrderChatPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Gagal menyetujui pesanan: $e'),
+          content: Text(
+            friendlyErrorMessage(e, fallback: 'Gagal menyetujui pesanan.'),
+          ),
           backgroundColor: Colors.red.shade700,
         ),
       );
@@ -247,7 +242,9 @@ class _OrderChatPageState extends State<OrderChatPage> {
       if (!mounted) return false;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Gagal mengirim pesan: $e'),
+          content: Text(
+            friendlyErrorMessage(e, fallback: 'Gagal mengirim pesan.'),
+          ),
           backgroundColor: Colors.red.shade700,
         ),
       );
@@ -311,7 +308,9 @@ class _OrderChatPageState extends State<OrderChatPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Gagal mengirim proposal: $e'),
+          content: Text(
+            friendlyErrorMessage(e, fallback: 'Gagal mengirim proposal.'),
+          ),
           backgroundColor: Colors.red.shade700,
         ),
       );
@@ -503,7 +502,11 @@ class _OrderChatPageState extends State<OrderChatPage> {
     const demo = DemoData.order;
     final currentOrder = _resolveOrder(context);
 
-    final providerName = currentOrder?.namaLawanTransaksi ?? demo.provider;
+    final providerName = currentOrder?.opponentDisplayName(
+          _resolveCurrentUserId(currentOrder),
+          demo.provider,
+        ) ??
+        demo.provider;
     final orderCode = currentOrder?.kodePesanan ?? '#SK-2026-091';
     final serviceTitle = currentOrder?.judulLayanan ?? 'Spanduk 3×1 m';
     final amount = currentOrder?.harga ?? demo.amount;

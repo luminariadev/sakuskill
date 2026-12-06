@@ -176,11 +176,8 @@ class _InboxPageState extends State<InboxPage> {
 
     for (final orders in grouped.values) {
       final latest = orders.first;
-      final opponentName = (latest.namaLawanTransaksi != null &&
-              latest.namaLawanTransaksi!.trim().isNotEmpty)
-          ? latest.namaLawanTransaksi!.trim()
-          : 'Pengguna SakuSkill';
-      final roleLabel = latest.peranLawanTransaksi ?? 'Transaksi Escrow';
+      final opponentName = latest.opponentDisplayName(null, 'Pengguna SakuSkill');
+      final roleLabel = latest.opponentRoleLabel();
 
       var totalMessages = 0;
       for (final o in orders) {

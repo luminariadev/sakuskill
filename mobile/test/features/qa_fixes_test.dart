@@ -7,6 +7,7 @@ import 'package:sakuskill/core/config/app_config.dart';
 import 'package:sakuskill/core/di/app_dependencies.dart';
 import 'package:sakuskill/core/navigation/app_router.dart';
 import 'package:sakuskill/core/state/account_finance_store.dart';
+import 'package:sakuskill/core/utils/formatters.dart';
 import 'package:sakuskill/core/widgets/saku_form.dart';
 import 'package:sakuskill/features/auth/data/auth_session.dart';
 import 'package:sakuskill/features/auth/presentation/pages/profile_setup_page.dart';
@@ -19,10 +20,16 @@ import 'package:sakuskill/features/complaint/presentation/pages/complaint_page.d
 import 'package:sakuskill/features/complaint/presentation/pages/help_center_page.dart';
 import 'package:sakuskill/features/discovery/domain/entities/service_listing.dart';
 import 'package:sakuskill/features/discovery/presentation/pages/service_detail_page.dart';
+import 'package:sakuskill/features/escrow/data/datasources/escrow_remote_data_source.dart';
 import 'package:sakuskill/features/escrow/data/models/escrow_order_model.dart';
 import 'package:sakuskill/features/escrow/presentation/pages/escrow_payment_page.dart';
+import 'package:sakuskill/features/escrow/presentation/pages/incoming_order_page.dart';
 import 'package:sakuskill/features/escrow/presentation/pages/order_chat_page.dart';
 import 'package:sakuskill/features/escrow/presentation/pages/order_create_page.dart';
+import 'package:sakuskill/features/escrow/presentation/pages/order_done_page.dart';
+import 'package:sakuskill/features/escrow/presentation/pages/order_tracking_page.dart';
+import 'package:sakuskill/features/escrow/presentation/pages/submit_work_page.dart';
+import 'package:sakuskill/features/escrow/presentation/pages/workroom_page.dart';
 import 'package:sakuskill/features/wallet/presentation/pages/wallet_page.dart';
 
 void main() {
@@ -675,6 +682,267 @@ void main() {
 
     expect(ctrlA.text, '4');
     expect(ctrlB.text, 'https://baru.id');
+  });
+
+  test('EscrowOrderModel: menentukan lawan transaksi sesuai akun login & membaca payment flat', () {
+    AuthSession.instance.save(
+      token: 'tok-salma',
+      id: 'salma-id',
+      name: 'Salma Nur Oktavia',
+      userEmail: 'salma@gmail.com',
+      userRole: 'Mahasiswa',
+    );
+    addTearDown(AuthSession.instance.clear);
+
+    final parsed = EscrowOrderModel.fromJson({
+      'order_id': '6900659e-b44f-467b-aaaf-cda4ef1d96e0',
+      'pelanggan_id': 'sarah-id',
+      'penyedia_id': 'salma-id',
+      'nama_pelanggan': 'Sarah Nabila',
+      'nama_penyedia': 'Salma Nur Oktavia',
+      'snapshot_judul': 'Jasa Design Grafis',
+      'harga_kesepakatan': 50000,
+      'status_pesanan': 'Disepakati',
+      'status_kode': 'accepted',
+      'payment_status_kode': 'success',
+      'tautan_berkas': 'https://drive.google.com/file/d/final',
+      'sudah_diulas': true,
+    });
+
+    expect(parsed.namaLawanTransaksi, 'Sarah Nabila');
+    expect(parsed.peranLawanTransaksi, 'Pelanggan');
+    expect(parsed.isCurrentUserProvider(), isTrue);
+    expect(parsed.bolehLanjutInProgress, isTrue);
+    expect(parsed.sudahDiulas, isTrue);
+    expect(parsed.tautanBerkas, 'https://drive.google.com/file/d/final');
+  });
+
+  test('friendlyErrorMessage: menyembunyikan detail SocketException/ClientException/URI teknis', () {
+    final netMsg = friendlyErrorMessage(
+      Exception(
+        'ClientException with SocketException: Software caused connection abort (OS Error: Software caused connection abort, errno = 103), address = sakuskill.vercel.app, uri=https://sakuskill.vercel.app/api/v1/orders',
+      ),
+      fallback: 'Gagal menyegarkan pesanan.',
+    );
+    expect(netMsg, contains('Koneksi ke server terputus'));
+    expect(netMsg, isNot(contains('SocketException')));
+    expect(netMsg, isNot(contains('vercel.app')));
+
+    final escrowMsg = friendlyErrorMessage(
+      const EscrowException(
+        'Pesanan ini sudah selesai.',
+        code: 'INVALID_STATE_TRANSITION',
+      ),
+    );
+    expect(escrowMsg, 'Pesanan ini sudah selesai.');
+    expect(escrowMsg, isNot(contains('EscrowException')));
+  });
+
+  testWidgets('OrderTrackingPage (Penyedia): tampilkan nama klien, hindari dobel Dana/Brief, dan routing SubmitWork',
+      (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    AuthSession.instance.save(
+      token: 'tok-salma',
+      id: 'salma-id',
+      name: 'Salma Nur Oktavia',
+      userEmail: 'salma@gmail.com',
+      userRole: 'Mahasiswa',
+    );
+    addTearDown(AuthSession.instance.clear);
+
+    final order = EscrowOrderModel(
+      orderId: '6900659e-b44f-467b-aaaf-cda4ef1d96e0',
+      kodePesanan: 'ORD-6900659E',
+      judulLayanan: 'Jasa Design Grafis',
+      statusPesanan: 'Dikerjakan',
+      statusEscrow: 'Dana Ditahan (Simulasi)',
+      harga: 50000,
+      stepperTahap: 2,
+      statusKode: 'in_progress',
+      paymentStatusKode: 'success',
+      bolehLanjutInProgress: true,
+      pelangganId: 'sarah-id',
+      penyediaId: 'salma-id',
+      namaLawanTransaksi: 'Sarah Nabila',
+      peranLawanTransaksi: 'Pelanggan',
+      deskripsiBrief: 'Pesanan: Jasa Design Grafis\nCatatan: Banner 3x1 m',
+      catatanBrief: 'Pesanan: Jasa Design Grafis\nCatatan: Banner 3x1 m',
+      detikTersisa: const Duration(hours: 23, minutes: 59).inSeconds,
+    );
+
+    await tester.pumpWidget(
+      AppScope(
+        dependencies: AppDependencies.offline(),
+        child: MaterialApp(
+          home: OrderTrackingPage(order: order),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Dana Dana Ditahan'), findsNothing);
+    expect(find.text('Buka Chat dengan Sarah'), findsOneWidget);
+    expect(find.text('Buka Chat dengan Salma'), findsNothing);
+    expect(find.text('SISA TENGGAT PENGERJAAN ANDA'), findsOneWidget);
+    expect(find.text('Kirim Bukti & Ajukan Selesai'), findsOneWidget);
+    expect(
+      find.text('Brief: Pesanan: Jasa Design Grafis\nCatatan: Banner 3x1 m'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('IncomingOrderPage (Penyedia): tampilkan nama klien & kode pesanan tanpa lokasi Cibiru palsu',
+      (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    AuthSession.instance.save(
+      token: 'tok-salma',
+      id: 'salma-id',
+      name: 'Salma Nur Oktavia',
+      userEmail: 'salma@gmail.com',
+      userRole: 'Mahasiswa',
+    );
+    addTearDown(AuthSession.instance.clear);
+
+    const order = EscrowOrderModel(
+      orderId: '6900659e-b44f-467b-aaaf-cda4ef1d96e0',
+      kodePesanan: 'ORD-6900659E',
+      judulLayanan: 'Jasa Design Grafis',
+      statusPesanan: 'Disepakati',
+      statusEscrow: 'Dana Ditahan (Simulasi)',
+      harga: 50000,
+      stepperTahap: 2,
+      statusKode: 'accepted',
+      paymentStatusKode: 'success',
+      bolehLanjutInProgress: true,
+      pelangganId: 'sarah-id',
+      penyediaId: 'salma-id',
+      namaLawanTransaksi: 'Sarah Nabila',
+      peranLawanTransaksi: 'Pelanggan',
+    );
+
+    await tester.pumpWidget(
+      AppScope(
+        dependencies: AppDependencies.offline(),
+        child: const MaterialApp(
+          home: IncomingOrderPage(order: order, isProviderView: true),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Sarah Nabila'), findsOneWidget);
+    expect(find.text('Pelanggan · ORD-6900659E'), findsOneWidget);
+    expect(find.text('Buka Chat dengan Sarah'), findsOneWidget);
+    expect(find.textContaining('Cibiru, Bandung'), findsNothing);
+  });
+
+  testWidgets('WorkroomPage & SubmitWorkPage (Pesanan Selesai): hentikan timer/75% dan blokir kirim bukti ulang',
+      (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    AuthSession.instance.save(
+      token: 'tok-salma',
+      id: 'salma-id',
+      name: 'Salma Nur Oktavia',
+      userEmail: 'salma@gmail.com',
+      userRole: 'Mahasiswa',
+    );
+    addTearDown(AuthSession.instance.clear);
+
+    const completedOrder = EscrowOrderModel(
+      orderId: '6900659e-b44f-467b-aaaf-cda4ef1d96e0',
+      kodePesanan: 'ORD-6900659E',
+      judulLayanan: 'Jasa Design Grafis',
+      statusPesanan: 'Selesai',
+      statusEscrow: 'Dana Dilepas ke Penyedia (Simulasi)',
+      harga: 50000,
+      stepperTahap: 4,
+      statusKode: 'completed',
+      paymentStatusKode: 'success',
+      bolehLanjutInProgress: true,
+      pelangganId: 'sarah-id',
+      penyediaId: 'salma-id',
+      namaLawanTransaksi: 'Sarah Nabila',
+      peranLawanTransaksi: 'Pelanggan',
+      tautanBerkas: 'https://drive.google.com/drive/folders/desain-final',
+    );
+
+    await tester.pumpWidget(
+      AppScope(
+        dependencies: AppDependencies.offline(),
+        child: const MaterialApp(home: WorkroomPage(order: completedOrder)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('EARLY WARNING DEADLINE PENGERJAAN'), findsNothing);
+    expect(find.textContaining('75% Selesai'), findsNothing);
+    expect(find.byKey(const Key('workroom-submit')), findsNothing);
+    expect(find.text('Progres: 100% Selesai · Dana Dilepas'), findsOneWidget);
+    expect(find.text('https://drive.google.com/drive/folders/desain-final'), findsOneWidget);
+
+    await tester.pumpWidget(
+      AppScope(
+        dependencies: AppDependencies.offline(),
+        child: const MaterialApp(home: SubmitWorkPage(order: completedOrder)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('submit-work')), findsNothing);
+    expect(find.textContaining('sudah berstatus Selesai'), findsOneWidget);
+  });
+
+  testWidgets('OrderDonePage (Penyedia): tampilkan dana masuk ke Dompet Anda tanpa form ulasan pelanggan',
+      (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    AuthSession.instance.save(
+      token: 'tok-salma',
+      id: 'salma-id',
+      name: 'Salma Nur Oktavia',
+      userEmail: 'salma@gmail.com',
+      userRole: 'Mahasiswa',
+    );
+    addTearDown(AuthSession.instance.clear);
+
+    const completedOrder = EscrowOrderModel(
+      orderId: '6900659e-b44f-467b-aaaf-cda4ef1d96e0',
+      kodePesanan: 'ORD-6900659E',
+      judulLayanan: 'Jasa Design Grafis',
+      statusPesanan: 'Selesai',
+      statusEscrow: 'Dana Dilepas ke Penyedia (Simulasi)',
+      harga: 50000,
+      stepperTahap: 4,
+      statusKode: 'completed',
+      paymentStatusKode: 'success',
+      bolehLanjutInProgress: true,
+      pelangganId: 'sarah-id',
+      penyediaId: 'salma-id',
+      namaLawanTransaksi: 'Sarah Nabila',
+      peranLawanTransaksi: 'Pelanggan',
+    );
+
+    await tester.pumpWidget(
+      AppScope(
+        dependencies: AppDependencies.offline(),
+        child: const MaterialApp(home: OrderDonePage(order: completedOrder)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Dana telah diteruskan ke Saldo Dompet Anda.'), findsOneWidget);
+    expect(find.byKey(const Key('done-submit')), findsNothing);
   });
 }
 

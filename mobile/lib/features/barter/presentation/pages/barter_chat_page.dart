@@ -139,7 +139,9 @@ class _BarterChatPageState extends State<BarterChatPage> {
       if (!mounted) return false;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Gagal mengirim pesan barter: $e'),
+          content: Text(
+            friendlyErrorMessage(e, fallback: 'Gagal mengirim pesan barter.'),
+          ),
           backgroundColor: Colors.red.shade700,
         ),
       );
