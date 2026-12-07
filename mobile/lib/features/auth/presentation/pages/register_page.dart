@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/di/app_dependencies.dart';
+import '../../data/auth_repository.dart';
+import 'verify_email_page.dart';
 import '../../../../core/motion/saku_motion.dart';
 import '../../../../core/navigation/app_router.dart';
 import '../../../../core/network/api_exception.dart';
@@ -83,6 +85,16 @@ class _RegisterPageState extends State<RegisterPage> {
       AccountFinanceStore.instance.resetForLogout();
       SakuMotion.tick();
       navigator.pushReplacementNamed(AppRoutes.profileSetup);
+    } on EmailVerificationRequired catch (v) {
+      // Server meminta kode dari email dulu (docs/KONTRAK_VERIFIKASI_EMAIL.md).
+      if (!mounted) return;
+      navigator.pushReplacementNamed(
+        AppRoutes.verifyEmail,
+        arguments: VerifyEmailArgs(
+          email: v.email,
+          resendAfterSeconds: v.resendAfterSeconds,
+        ),
+      );
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() {

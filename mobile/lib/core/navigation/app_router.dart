@@ -4,6 +4,7 @@ import '../../features/activity/presentation/pages/my_services_page.dart';
 import '../../features/auth/presentation/pages/login_page.dart';
 import '../../features/auth/presentation/pages/profile_setup_page.dart';
 import '../../features/auth/presentation/pages/register_page.dart';
+import '../../features/auth/presentation/pages/verify_email_page.dart';
 import '../../features/auth/presentation/pages/welcome_page.dart';
 import '../../features/profile/presentation/pages/profile_page.dart';
 import '../../features/barter/data/models/barter_model.dart';
@@ -43,6 +44,7 @@ abstract final class AppRoutes {
   static const String login = '/auth/login'; // 2
   static const String register = '/auth/register'; // 3
   static const String profileSetup = '/auth/profile-setup'; // 4
+  static const String verifyEmail = '/auth/verify-email'; // arg: VerifyEmailArgs
   static const String profile = '/profile';
 
   // ---- Marketplace (5–10) ------------------------------------------------
@@ -120,6 +122,14 @@ abstract final class AppRouter {
     }
 
     switch (name) {
+      case AppRoutes.verifyEmail:
+        final args = settings.arguments;
+        if (args is! VerifyEmailArgs) return _notFound(settings);
+        return MaterialPageRoute(
+          settings: settings,
+          builder: (_) => VerifyEmailPage(args: args),
+        );
+
       case AppRoutes.search:
         final filter = settings.arguments is DiscoveryFilter
             ? settings.arguments as DiscoveryFilter

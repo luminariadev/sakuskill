@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/di/app_dependencies.dart';
+import '../../data/auth_repository.dart';
+import 'verify_email_page.dart';
 import '../../../../core/motion/saku_motion.dart';
 import '../../../../core/navigation/app_router.dart';
 import '../../../../core/network/api_exception.dart';
@@ -54,6 +56,14 @@ class _LoginPageState extends State<LoginPage> {
       navigator.pushNamedAndRemoveUntil(AppRoutes.shell, (_) => false);
     } on ApiException catch (e) {
       if (!mounted) return;
+      if (e.code == EmailVerificationRequired.loginErrorCode) {
+        // Sandi benar, email belum diverifikasi: server sudah kirim kode baru.
+        navigator.pushNamed(
+          AppRoutes.verifyEmail,
+          arguments: VerifyEmailArgs(email: _id.text.trim(), fromRegister: false),
+        );
+        return;
+      }
       setState(() {
         if (e.isConnectivity || e.code == ApiException.invalidResponseError) {
           _errorMessage = e.message;

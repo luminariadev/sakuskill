@@ -11,6 +11,9 @@ import '../../../core/storage/session_store.dart';
 /// - `VALIDATION_ERROR` (422) → `fieldErrors` dengan kunci `nama`, `email`,
 ///   `kata_sandi`
 /// - `EMAIL_ALREADY_EXISTS` (409) → pesan di field email
+/// - `EMAIL_NOT_VERIFIED` (403, login) → buka layar verifikasi email
+///
+/// Verifikasi email: docs/KONTRAK_VERIFIKASI_EMAIL.md.
 abstract class AuthRepository {
   Future<AuthSession> login({required String email, required String password});
 
@@ -23,6 +26,24 @@ abstract class AuthRepository {
 
   /// Selalu menghapus sesi lokal, walau server tidak bisa dihubungi.
   Future<void> logout();
+
+  /// Tukar kode 6 digit dari email dengan sesi login.
+  Future<AuthSession> verifyEmail({required String email, required String code});
+
+  /// Kirim ulang kode; mengembalikan jeda (detik) sebelum boleh minta lagi.
+  Future<int> resendEmailCode({required String email});
+}
+
+/// Dilempar `register()` bila server meminta verifikasi email lebih dulu
+/// (respons tanpa token, `perlu_verifikasi_email: true`).
+class EmailVerificationRequired implements Exception {
+  const EmailVerificationRequired(this.email, {this.resendAfterSeconds = 60});
+
+  final String email;
+  final int resendAfterSeconds;
+
+  /// Kode error login untuk email yang belum diverifikasi.
+  static const String loginErrorCode = 'EMAIL_NOT_VERIFIED';
 }
 
 /// `POST /auth/login`, `/auth/register`, `/auth/logout` (API_CONTRACT §Auth).
@@ -60,7 +81,40 @@ class ApiAuthRepository implements AuthRepository {
         if (bio != null && bio.trim().isNotEmpty) 'deskripsi_profil': bio.trim(),
       },
     );
+    // Server dengan verifikasi email tidak mengirim token saat daftar.
+    final data = res.data;
+    if (data is Map<String, dynamic> && data['perlu_verifikasi_email'] == true) {
+      throw EmailVerificationRequired(
+        (data['email'] ?? email).toString().trim(),
+        resendAfterSeconds:
+            int.tryParse('${data['kirim_ulang_dalam_detik'] ?? 60}') ?? 60,
+      );
+    }
     return _store(res);
+  }
+
+  @override
+  Future<AuthSession> verifyEmail({
+    required String email,
+    required String code,
+  }) async {
+    final res = await _api.post(
+      '/auth/email/verify',
+      body: {'email': email.trim(), 'kode': code.trim()},
+    );
+    return _store(res);
+  }
+
+  @override
+  Future<int> resendEmailCode({required String email}) async {
+    final res = await _api.post(
+      '/auth/email/resend',
+      body: {'email': email.trim()},
+    );
+    final data = res.data;
+    return data is Map<String, dynamic>
+        ? int.tryParse('${data['kirim_ulang_dalam_detik'] ?? 60}') ?? 60
+        : 60;
   }
 
   @override
@@ -124,6 +178,27 @@ class DemoAuthRepository implements AuthRepository {
 
   @override
   Future<void> logout() => _session.clear();
+
+  /// Kode demo: 123456.
+  static const demoCode = '123456';
+
+  @override
+  Future<AuthSession> verifyEmail({
+    required String email,
+    required String code,
+  }) async {
+    if (code.trim() != demoCode) {
+      throw const ApiException(
+        code: 'KODE_SALAH',
+        message: 'Kode verifikasi salah.',
+        statusCode: 400,
+      );
+    }
+    return _save(name: 'Pengguna SakuSkill', email: email);
+  }
+
+  @override
+  Future<int> resendEmailCode({required String email}) async => 60;
 
   Future<AuthSession> _save({required String name, required String email}) async {
     final session = AuthSession(
