@@ -8,6 +8,8 @@ import '../theme/app_dimens.dart';
 import '../utils/formatters.dart';
 import 'saku_icon.dart';
 import 'saku_screen.dart';
+import 'saku_sheets.dart';
+import 'saku_surfaces.dart';
 
 /// Satu pesan chat.
 class ChatMessage {
@@ -97,8 +99,7 @@ class ChatBubble extends StatelessWidget {
   }
 }
 
-/// Daftar pesan + kolom ketik. Pesan baru meluncur masuk dari bawah.
-/// Daftar pesan + kolom ketik. Pesan baru meluncur masuk dari bawah.
+/// Daftar pesan + kolom ketik. Default menampilkan pesan terbaru teratas.
 class ChatThread extends StatefulWidget {
   const ChatThread({
     super.key,
@@ -109,6 +110,8 @@ class ChatThread extends StatefulWidget {
     this.hint = 'Ketik pesan kesepakatan...',
     this.barter = false,
     this.showComposer = true,
+    this.newestFirst = true,
+    this.quickTemplates = const [],
   });
 
   final List<ChatMessage> initial;
@@ -118,6 +121,8 @@ class ChatThread extends StatefulWidget {
   final String hint;
   final bool barter;
   final bool showComposer;
+  final bool newestFirst;
+  final List<String> quickTemplates;
 
   @override
   State<ChatThread> createState() => _ChatThreadState();
@@ -159,18 +164,26 @@ class _ChatThreadState extends State<ChatThread> {
 
   @override
   Widget build(BuildContext context) {
-    final displayed = widget.messages ?? _localMessages;
+    final raw = widget.messages ?? _localMessages;
+    final displayed = widget.newestFirst ? raw.reversed.toList() : raw;
     return Column(
       spacing: 16,
       children: [
         for (var i = 0; i < displayed.length; i++)
           FadeSlideIn(
-            key: ValueKey('msg-$i-${displayed[i].time}-${displayed[i].text.hashCode}'),
-            index: i < widget.initial.length ? i : 0,
+            key: ValueKey(
+              'msg-${widget.newestFirst ? raw.length - 1 - i : i}-${displayed[i].time}-${displayed[i].text.hashCode}',
+            ),
+            index: i < 4 ? i : 0,
             child: ChatBubble(message: displayed[i], barter: widget.barter),
           ),
         if (widget.showComposer)
-          ChatComposer(controller: _input, hint: widget.hint, onSend: _send),
+          ChatComposer(
+            controller: _input,
+            hint: widget.hint,
+            onSend: _send,
+            quickTemplates: widget.quickTemplates,
+          ),
       ],
     );
   }
@@ -190,6 +203,8 @@ class PinnedChatScaffold extends StatefulWidget {
     this.barter = false,
     this.hint = 'Ketik pesan kesepakatan...',
     this.emptyNotice,
+    this.newestFirst = true,
+    this.quickTemplates = const [],
   });
 
   final Widget header;
@@ -201,6 +216,8 @@ class PinnedChatScaffold extends StatefulWidget {
   final bool barter;
   final String hint;
   final String? emptyNotice;
+  final bool newestFirst;
+  final List<String> quickTemplates;
 
   @override
   State<PinnedChatScaffold> createState() => _PinnedChatScaffoldState();
@@ -262,6 +279,8 @@ class _PinnedChatScaffoldState extends State<PinnedChatScaffold> {
                   messages: widget.messages,
                   barter: widget.barter,
                   showComposer: false,
+                  newestFirst: widget.newestFirst,
+                  quickTemplates: widget.quickTemplates,
                 ),
               ],
             ],
@@ -279,6 +298,7 @@ class _PinnedChatScaffoldState extends State<PinnedChatScaffold> {
               controller: _input,
               hint: widget.hint,
               onSend: _send,
+              quickTemplates: widget.quickTemplates,
             ),
           ),
         ),
@@ -294,16 +314,88 @@ class ChatComposer extends StatelessWidget {
     required this.controller,
     required this.onSend,
     this.hint = 'Ketik pesan...',
+    this.quickTemplates = const [],
   });
 
   final TextEditingController controller;
   final VoidCallback onSend;
   final String hint;
+  final List<String> quickTemplates;
+
+  static const _defaultTemplates = [
+    'Halo, saya ingin mengonfirmasi detail dan tenggat pengerjaan.',
+    'Baik, ruang lingkup dan estimasi waktunya sudah sesuai.',
+    'Progres sedang dikerjakan, akan segera saya kirimkan pembaruan.',
+    'Tautan hasil kerja: https://drive.google.com/',
+  ];
+
+  void _openQuickTemplates(BuildContext context) {
+    SakuMotion.tick();
+    final items = quickTemplates.isNotEmpty ? quickTemplates : _defaultTemplates;
+    showSakuSheet<void>(
+      context,
+      builder: (ctx) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 10,
+        children: [
+          const Text(
+            'Sisipkan Pesan Cepat',
+            style: TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          const Text(
+            'Pilih draf pesan atau awalan tautan hasil kerja untuk langsung diisi ke kolom ketik.',
+            style: TextStyle(
+              fontSize: 12.5,
+              color: AppColors.textSecondary,
+            ),
+          ),
+          for (final tpl in items)
+            SakuCard(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              onTap: () {
+                final existing = controller.text.trim();
+                final next = existing.isEmpty ? tpl : '$existing\n$tpl';
+                controller.value = TextEditingValue(
+                  text: next,
+                  selection: TextSelection.collapsed(offset: next.length),
+                );
+                Navigator.of(ctx).pop();
+              },
+              child: Row(
+                children: [
+                  const SakuIcon(
+                    SakuIcons.plus,
+                    size: 16,
+                    color: AppColors.primary,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      tpl,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        height: 18 / 13,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(14, 5, 6, 5),
+      padding: const EdgeInsets.fromLTRB(10, 5, 6, 5),
       decoration: BoxDecoration(
         color: AppColors.cardSurface,
         borderRadius: BorderRadius.circular(24),
@@ -312,8 +404,30 @@ class ChatComposer extends StatelessWidget {
       ),
       child: Row(
         children: [
-          const SakuIcon(SakuIcons.plus, size: 18, color: AppColors.textSecondary),
-          const SizedBox(width: 10),
+          Tooltip(
+            message: 'Sisipkan pesan cepat atau tautan',
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                key: const Key('chat-quick-insert'),
+                customBorder: const CircleBorder(),
+                onTap: () => _openQuickTemplates(context),
+                child: const SizedBox(
+                  width: 32,
+                  height: 32,
+                  child: Center(
+                    child: SakuIcon(
+                      SakuIcons.plus,
+                      size: 18,
+                      color: AppColors.textSecondary,
+                      semanticLabel: 'Sisipkan pesan cepat',
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
           Expanded(
             child: TextField(
               key: const Key('chat-input'),

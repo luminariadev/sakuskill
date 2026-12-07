@@ -1,5 +1,6 @@
 const barterRepository = require('./barter.repository');
 const AppError = require('../../utils/AppError');
+const { markThreadRead } = require('../../utils/chatReads');
 
 const BARTER_STATUS_MAP = {
   requested: 'Diajukan',
@@ -103,7 +104,7 @@ class BarterService {
   }
 
   async getBarterDetail(barterId, user) {
-    const barter = await barterRepository.findById(barterId);
+    const barter = await barterRepository.findById(barterId, user.user_id);
     if (!barter) {
       throw new AppError('Data kesepakatan barter tidak ditemukan.', 404, 'BARTER_NOT_FOUND');
     }
@@ -247,6 +248,7 @@ class BarterService {
       userId: user.user_id,
       isInitiator,
       catatan: payload.catatan,
+      tautanBerkas: payload.tautan_berkas,
     });
 
     await barterRepository.writeAuditLog({
@@ -386,7 +388,11 @@ class BarterService {
       throw new AppError('Data kesepakatan barter tidak ditemukan.', 404, 'BARTER_NOT_FOUND');
     }
     this.assertParticipant(barter, user);
-    return barterRepository.listMessages(barterId);
+    const [messages] = await Promise.all([
+      barterRepository.listMessages(barterId),
+      markThreadRead(user.user_id, 'barter', barterId).catch(() => {}),
+    ]);
+    return messages;
   }
 
   async sendMessage(barterId, user, payload) {
@@ -395,11 +401,23 @@ class BarterService {
       throw new AppError('Data kesepakatan barter tidak ditemukan.', 404, 'BARTER_NOT_FOUND');
     }
     this.assertParticipant(barter, user);
-    return barterRepository.createMessage({
+    const created = await barterRepository.createMessage({
       barterId,
       senderId: user.user_id,
       isiPesan: payload.isi_pesan,
     });
+    await markThreadRead(user.user_id, 'barter', barterId).catch(() => {});
+    return created;
+  }
+
+  async markRead(barterId, user) {
+    const barter = await barterRepository.findById(barterId);
+    if (!barter) {
+      throw new AppError('Data kesepakatan barter tidak ditemukan.', 404, 'BARTER_NOT_FOUND');
+    }
+    this.assertParticipant(barter, user);
+    await markThreadRead(user.user_id, 'barter', barterId);
+    return { read: true };
   }
 }
 

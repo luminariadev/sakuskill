@@ -63,6 +63,10 @@ class EscrowOrderModel {
     this.revisiTerpakai = 0,
     this.sisaRevisi = 2,
     this.activeTimeExtension,
+    this.unreadCount = 0,
+    this.lastMessageText,
+    this.lastMessageSenderId,
+    this.lastMessageAt,
   });
 
   final String orderId;
@@ -107,6 +111,12 @@ class EscrowOrderModel {
 
   // Perpanjangan Waktu Aktif / Terbaru
   final OrderTimeExtensionModel? activeTimeExtension;
+
+  // Ringkasan Chat & Unread Inbox
+  final int unreadCount;
+  final String? lastMessageText;
+  final String? lastMessageSenderId;
+  final DateTime? lastMessageAt;
 
   /// Helper untuk menentukan peran pengguna saat ini pada transaksi ini.
   bool adalahPelanggan(String currentUserId) =>
@@ -344,6 +354,20 @@ class EscrowOrderModel {
       sisaRevisi: remRev,
       activeTimeExtension:
           rawExt != null ? OrderTimeExtensionModel.fromJson(rawExt) : null,
+      unreadCount: (json['unread_count'] as num?)?.toInt() ?? 0,
+      lastMessageText:
+          (json['pesan_terakhir'] as Map<String, dynamic>?)?['isi_pesan']
+              as String?,
+      lastMessageSenderId:
+          (json['pesan_terakhir'] as Map<String, dynamic>?)?['sender_id']
+              as String?,
+      lastMessageAt: DateTime.tryParse(
+        ((json['pesan_terakhir'] as Map<String, dynamic>?)?['dibuat_pada'] ??
+                    json['diubah_pada'] ??
+                    json['dibuat_pada'])
+                ?.toString() ??
+            '',
+      ),
     );
   }
 
@@ -379,6 +403,10 @@ class EscrowOrderModel {
     int? revisiTerpakai,
     int? sisaRevisi,
     OrderTimeExtensionModel? activeTimeExtension,
+    int? unreadCount,
+    String? lastMessageText,
+    String? lastMessageSenderId,
+    DateTime? lastMessageAt,
   }) {
     return EscrowOrderModel(
       orderId: orderId ?? this.orderId,
@@ -413,6 +441,10 @@ class EscrowOrderModel {
       revisiTerpakai: revisiTerpakai ?? this.revisiTerpakai,
       sisaRevisi: sisaRevisi ?? this.sisaRevisi,
       activeTimeExtension: activeTimeExtension ?? this.activeTimeExtension,
+      unreadCount: unreadCount ?? this.unreadCount,
+      lastMessageText: lastMessageText ?? this.lastMessageText,
+      lastMessageSenderId: lastMessageSenderId ?? this.lastMessageSenderId,
+      lastMessageAt: lastMessageAt ?? this.lastMessageAt,
     );
   }
 }

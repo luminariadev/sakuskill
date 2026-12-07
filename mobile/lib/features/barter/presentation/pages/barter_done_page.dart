@@ -29,15 +29,27 @@ class BarterDonePage extends StatefulWidget {
 }
 
 class _BarterDonePageState extends State<BarterDonePage> {
+  BarterAgreementModel? _overrideBarter;
   int _stars = 5;
   bool _submitting = false;
   bool _initialized = false;
   late TextEditingController _reviewCtrl;
 
   BarterAgreementModel? _resolveBarter(BuildContext context) {
+    if (_overrideBarter != null) return _overrideBarter;
     if (widget.barter != null) return widget.barter;
     final args = ModalRoute.of(context)?.settings.arguments;
     return args is BarterAgreementModel ? args : null;
+  }
+
+  Future<void> _refreshDetail(String barterId) async {
+    try {
+      final latest = await AppScope.of(context)
+          .barterDataSource
+          .getBarterDetail(barterId);
+      if (!mounted) return;
+      setState(() => _overrideBarter = latest);
+    } catch (_) {}
   }
 
   @override
@@ -56,6 +68,9 @@ class _BarterDonePageState extends State<BarterDonePage> {
     if (_initialized) return;
     _initialized = true;
     final b = _resolveBarter(context);
+    if (b != null && b.id.isNotEmpty && !AppConfig.useMockData) {
+      _refreshDetail(b.id);
+    }
     if (b == null && AppConfig.useMockData && _reviewCtrl.text.isEmpty) {
       _reviewCtrl.text =
           'Hasil editing videonya sangat estetik dan tepat waktu. Kolaborasi barter yang luar biasa!';
@@ -101,6 +116,10 @@ class _BarterDonePageState extends State<BarterDonePage> {
       );
       Navigator.of(context).pushReplacementNamed(AppRoutes.barterHistory);
     } on BarterException catch (e) {
+      if (!mounted) return;
+      if (e.code == 'REVIEW_ALREADY_EXISTS') {
+        await _refreshDetail(b.id);
+      }
       if (!mounted) return;
       final msg = e.code == 'REVIEW_ALREADY_EXISTS'
           ? 'Anda sudah mengirimkan ulasan untuk mitra pada kontrak barter ini.'
@@ -155,7 +174,7 @@ class _BarterDonePageState extends State<BarterDonePage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: 12,
             children: [
-              const SwapGlyph(size: 56),
+              const Center(child: SwapGlyph(size: 56)),
               const InfoBox(
                 text: 'STATUS: BARTER SELESAI & TUNTAS',
                 fontWeight: FontWeight.w500,
@@ -178,33 +197,88 @@ class _BarterDonePageState extends State<BarterDonePage> {
                 style: const TextStyle(
                     fontSize: 12, height: 17 / 12, color: AppColors.textSecondary),
               ),
+              if (b != null &&
+                  ((b.tautanBerkasPengaju?.isNotEmpty ?? false) ||
+                      (b.tautanBerkasPenerima?.isNotEmpty ?? false)))
+                InfoBox(
+                  tone: SakuTone.barter,
+                  padding: const EdgeInsets.all(10),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 4,
+                    children: [
+                      const Text(
+                        'Ringkasan Tautan Hasil Barter:',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.barterText,
+                        ),
+                      ),
+                      if (b.tautanBerkasPengaju?.isNotEmpty ?? false)
+                        Text(
+                          '$pengaju: ${b.tautanBerkasPengaju}',
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      if (b.tautanBerkasPenerima?.isNotEmpty ?? false)
+                        Text(
+                          '$penerima: ${b.tautanBerkasPenerima}',
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
             ],
           ),
         ),
-        Text(
-          'Berikan Rating & Ulasan untuk Mitra\n$partnerName',
-          style: const TextStyle(
-            fontSize: 16,
-            height: 22 / 16,
-            fontWeight: FontWeight.w700,
-            color: AppColors.textPrimary,
+        if (b != null && b.sudahDiulas) ...[
+          InfoBox(
+            key: const Key('barter-done-already-reviewed'),
+            text:
+                '✓ Anda sudah mengirimkan ulasan (${b.ratingSaya ?? 5}★) untuk $partnerName pada kontrak barter ini.',
+            tone: SakuTone.success,
+            fontWeight: FontWeight.w600,
           ),
-        ),
-        StarRating(value: _stars, onChanged: (v) => setState(() => _stars = v)),
-        SakuTextField(
-          key: const Key('barter-review-input'),
-          controller: _reviewCtrl,
-          label: 'Ulasan Anda untuk ${partnerName.split(' ').first}',
-          hint: 'Ceritakan kualitas hasil & ketepatan waktu kolaborasi mitra...',
-          minLines: 3,
-          maxLines: 6,
-        ),
-        SakuButton(
-          key: const Key('barter-done-submit'),
-          label: _submitting ? 'Mengirim Ulasan...' : 'Kirim Ulasan & Selesaikan Barter',
-          variant: SakuButtonVariant.barter,
-          onPressed: _submitting ? null : () => _submitReview(b),
-        ),
+          SakuButton(
+            label: 'Lihat Riwayat Barter',
+            variant: SakuButtonVariant.barter,
+            onPressed: () =>
+                Navigator.of(context).pushReplacementNamed(AppRoutes.barterHistory),
+          ),
+        ] else ...[
+          Text(
+            'Berikan Rating & Ulasan untuk Mitra\n$partnerName',
+            style: const TextStyle(
+              fontSize: 16,
+              height: 22 / 16,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          StarRating(value: _stars, onChanged: (v) => setState(() => _stars = v)),
+          SakuTextField(
+            key: const Key('barter-review-input'),
+            controller: _reviewCtrl,
+            label: 'Ulasan Anda untuk ${partnerName.split(' ').first}',
+            hint: 'Ceritakan kualitas hasil & ketepatan waktu kolaborasi mitra...',
+            minLines: 3,
+            maxLines: 6,
+          ),
+          SakuButton(
+            key: const Key('barter-done-submit'),
+            label: _submitting
+                ? 'Mengirim Ulasan...'
+                : 'Kirim Ulasan & Selesaikan Barter',
+            variant: SakuButtonVariant.barter,
+            onPressed: _submitting ? null : () => _submitReview(b),
+          ),
+        ],
       ],
     );
   }

@@ -232,6 +232,22 @@ class OrdersController {
     }
   }
 
+  async markRead(req, res, next) {
+    try {
+      const result = await ordersService.markOrderRead(
+        req.validated.params.id,
+        req.user
+      );
+      return sendSuccess(res, {
+        statusCode: 200,
+        message: 'Pesan ditandai sudah dibaca.',
+        data: result,
+      });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
   async requestTimeExtension(req, res, next) {
     try {
       const updated = await ordersService.requestTimeExtension(

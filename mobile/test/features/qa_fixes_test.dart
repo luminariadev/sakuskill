@@ -9,6 +9,7 @@ import 'package:sakuskill/core/navigation/app_router.dart';
 import 'package:sakuskill/core/state/account_finance_store.dart';
 import 'package:sakuskill/core/utils/formatters.dart';
 import 'package:sakuskill/core/widgets/saku_form.dart';
+import 'package:sakuskill/core/widgets/saku_transaction.dart';
 import 'package:sakuskill/features/auth/data/auth_session.dart';
 import 'package:sakuskill/features/auth/presentation/pages/profile_setup_page.dart';
 import 'package:sakuskill/features/barter/data/datasources/barter_remote_data_source.dart';
@@ -944,11 +945,261 @@ void main() {
     expect(find.text('Dana telah diteruskan ke Saldo Dompet Anda.'), findsOneWidget);
     expect(find.byKey(const Key('done-submit')), findsNothing);
   });
+
+  testWidgets('MainShell: pindah tab Aktivitas/Chat lalu kembali ke Beranda tidak macet',
+      (tester) async {
+    tester.view.physicalSize = const Size(1080, 2600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      SakuSkillApp(
+        dependencies: AppDependencies.offline(),
+        initialRoute: AppRoutes.shell,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Pindah ke Aktivitas lalu ke Chat lalu kembali ke Beranda
+    await tester.tap(find.byKey(const Key('nav-activity')));
+    await tester.pumpAndSettle();
+    expect(find.text('Aktivitas Saya'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('nav-chat')));
+    await tester.pumpAndSettle();
+    expect(find.text('Pesan & Diskusi'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('nav-home')));
+    await tester.pumpAndSettle();
+
+    // Pastikan Beranda tampil di depan & bisa di-tap tanpa tertimpa tab lain
+    expect(find.text('Temukan keahlian di sekitarmu'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('home-search-field')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('search-input')), findsOneWidget);
+  });
+
+  testWidgets('PinnedChatScaffold: bubble terbaru teratas & tombol + sisipkan template',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PinnedChatScaffold(
+          header: const Text('Mitra QA'),
+          agreementCard: const Text('KESEPAKATAN'),
+          messages: const [
+            ChatMessage(text: 'Pesan Pertama (Lama)', time: '10:00 WIB'),
+            ChatMessage(text: 'Pesan Kedua (Terbaru)', time: '10:05 WIB', mine: true),
+          ],
+          onSendMessage: (_) async => true,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final topNew = tester.getTopLeft(find.text('Pesan Kedua (Terbaru)')).dy;
+    final topOld = tester.getTopLeft(find.text('Pesan Pertama (Lama)')).dy;
+    expect(topNew, lessThan(topOld));
+
+    await tester.tap(find.byKey(const Key('chat-quick-insert')));
+    await tester.pumpAndSettle();
+    expect(find.text('Sisipkan Pesan Cepat'), findsOneWidget);
+
+    await tester.tap(
+      find.text('Halo, saya ingin mengonfirmasi detail dan tenggat pengerjaan.'),
+    );
+    await tester.pumpAndSettle();
+
+    final textField = tester.widget<TextField>(find.byKey(const Key('chat-input')));
+    expect(
+      textField.controller?.text,
+      'Halo, saya ingin mengonfirmasi detail dan tenggat pengerjaan.',
+    );
+  });
+
+  testWidgets('BarterWorkroomPage & BarterDonePage: kirim link hasil & blokir ulasan ganda',
+      (tester) async {
+    final fakeDs = _RecordingBarterDataSource();
+    final inProgressBarter = BarterAgreementModel(
+      id: 'btr-prog-1',
+      listingId: 'lst-1',
+      pengajuId: 'aj-id',
+      penerimaId: 'np-id',
+      deskripsiJasaPengaju: 'Desain UI Figma',
+      deskripsiJasaPenerima: 'Edit Video Reels',
+      tenggatPekerjaan: DateTime(2026, 12, 10),
+      setujuPengaju: true,
+      setujuPenerima: true,
+      konfirmasiSelesaiPengaju: false,
+      konfirmasiSelesaiPenerima: false,
+      status: 'Dikerjakan',
+      statusKode: 'in_progress',
+      namaPengaju: 'Ahmad Jaenudin',
+      namaPenerima: 'Nadia Pratiwi',
+    );
+
+    AuthSession.instance.save(
+      token: 'tok-aj',
+      id: 'aj-id',
+      name: 'Ahmad Jaenudin',
+      userEmail: 'ahmad@gmail.com',
+      userRole: 'Mahasiswa',
+    );
+    addTearDown(AuthSession.instance.clear);
+
+    await tester.pumpWidget(
+      AppScope(
+        dependencies: AppDependencies.offline(barterDataSource: fakeDs),
+        child: MaterialApp(home: BarterWorkroomPage(barter: inProgressBarter)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.byKey(const Key('barter-submit')));
+    await tester.tap(find.byKey(const Key('barter-submit')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Kirim Hasil Karya Barter'), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const Key('barter-deliverable-link')),
+      'https://drive.google.com/file/d/barter-hasil',
+    );
+    await tester.enterText(
+      find.byKey(const Key('barter-deliverable-notes')),
+      'File final sudah diunggah.',
+    );
+    await tester.tap(
+      find.text('Hasil karya bagian saya sudah selesai dan siap ditinjau mitra.'),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kirim Hasil & Konfirmasi'));
+    await tester.pumpAndSettle();
+
+    expect(fakeDs.confirmedLinks, ['https://drive.google.com/file/d/barter-hasil']);
+    expect(fakeDs.confirmedNotes, ['File final sudah diunggah.']);
+
+    // Sudah selesai dan sudah diulas -> tombol Beri Rating tersembunyi di Workroom & Done
+    final reviewedBarter = BarterAgreementModel(
+      id: 'btr-done-1',
+      listingId: 'lst-1',
+      pengajuId: 'aj-id',
+      penerimaId: 'np-id',
+      deskripsiJasaPengaju: 'Desain UI Figma',
+      deskripsiJasaPenerima: 'Edit Video Reels',
+      tenggatPekerjaan: DateTime(2026, 12, 10),
+      setujuPengaju: true,
+      setujuPenerima: true,
+      konfirmasiSelesaiPengaju: true,
+      konfirmasiSelesaiPenerima: true,
+      status: 'Selesai',
+      statusKode: 'completed',
+      namaPengaju: 'Ahmad Jaenudin',
+      namaPenerima: 'Nadia Pratiwi',
+      tautanBerkasPengaju: 'https://drive.google.com/file/d/ui-final',
+      sudahDiulas: true,
+      ratingSaya: 5,
+    );
+
+    await tester.pumpWidget(
+      AppScope(
+        dependencies: AppDependencies.offline(barterDataSource: fakeDs),
+        child: MaterialApp(
+          key: const ValueKey('workroom-reviewed'),
+          home: BarterWorkroomPage(barter: reviewedBarter),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('barter-already-reviewed')), findsOneWidget);
+    expect(find.byKey(const Key('barter-mutual-review')), findsNothing);
+    expect(find.text('https://drive.google.com/file/d/ui-final'), findsOneWidget);
+
+    await tester.pumpWidget(
+      AppScope(
+        dependencies: AppDependencies.offline(barterDataSource: fakeDs),
+        child: MaterialApp(
+          key: const ValueKey('done-reviewed'),
+          home: BarterDonePage(barter: reviewedBarter),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('barter-done-already-reviewed')), findsOneWidget);
+    expect(find.byKey(const Key('barter-done-submit')), findsNothing);
+  });
+
+  test('Model chat inbox deserializes unread_count and pesan_terakhir cleanly', () {
+    final order = EscrowOrderModel.fromJson({
+      'order_id': 'ord-99',
+      'pelanggan_id': 'u-1',
+      'penyedia_id': 'u-2',
+      'unread_count': 2,
+      'pesan_terakhir': {
+        'isi_pesan': 'Halo kak, sudah siap',
+        'sender_id': 'u-2',
+        'dibuat_pada': '2026-12-07T10:00:00.000Z',
+      },
+    });
+    expect(order.unreadCount, 2);
+    expect(order.lastMessageText, 'Halo kak, sudah siap');
+    expect(order.lastMessageSenderId, 'u-2');
+    expect(order.lastMessageAt, isNotNull);
+
+    final barter = BarterAgreementModel.fromJson({
+      'barter_id': 'btr-99',
+      'pengaju_id': 'u-1',
+      'penerima_id': 'u-2',
+      'unread_count': 1,
+      'sudah_diulas': true,
+      'rating_saya': 4,
+      'tautan_berkas_pengaju': 'https://drive.google.com/a',
+      'pesan_terakhir': {
+        'isi_pesan': 'Hasil barter selesai',
+        'sender_id': 'u-2',
+        'dibuat_pada': '2026-12-07T11:00:00.000Z',
+      },
+    });
+    expect(barter.unreadCount, 1);
+    expect(barter.sudahDiulas, isTrue);
+    expect(barter.ratingSaya, 4);
+    expect(barter.tautanBerkasPengaju, 'https://drive.google.com/a');
+    expect(barter.lastMessageText, 'Hasil barter selesai');
+  });
 }
 
 class _RecordingBarterDataSource extends BarterRemoteDataSource {
   final List<String> cancelledIds = [];
   final List<String> rejectedIds = [];
+  final List<String?> confirmedLinks = [];
+  final List<String?> confirmedNotes = [];
+
+  @override
+  Future<BarterAgreementModel> confirmCompletion(
+    String barterId, {
+    String? note,
+    String? tautanBerkas,
+  }) async {
+    confirmedNotes.add(note);
+    confirmedLinks.add(tautanBerkas);
+    return BarterAgreementModel(
+      id: barterId,
+      listingId: 'lst-1',
+      pengajuId: 'aj-id',
+      penerimaId: 'np-id',
+      deskripsiJasaPengaju: 'Desain UI Figma',
+      deskripsiJasaPenerima: 'Edit Video Reels',
+      tenggatPekerjaan: DateTime(2026, 12, 10),
+      setujuPengaju: true,
+      setujuPenerima: true,
+      konfirmasiSelesaiPengaju: true,
+      konfirmasiSelesaiPenerima: false,
+      status: 'Menunggu Konfirmasi',
+      statusKode: 'completion_requested',
+      namaPengaju: 'Ahmad Jaenudin',
+      namaPenerima: 'Nadia Pratiwi',
+      tautanBerkasPengaju: tautanBerkas,
+      catatanKonfirmasiPengaju: note,
+    );
+  }
 
   @override
   Future<BarterAgreementModel> getBarterDetail(String barterId) async {

@@ -38,6 +38,7 @@ class _InboxPageState extends State<InboxPage> {
   final Map<String, String> _lastMessageByOrder = {};
   final Map<String, int> _messageCountByBarter = {};
   final Map<String, String> _lastMessageByBarter = {};
+  final Set<String> _readLocally = {};
   bool _loading = false;
   bool _initialized = false;
   Timer? _pollTimer;
@@ -49,8 +50,11 @@ class _InboxPageState extends State<InboxPage> {
     _initialized = true;
     _loadConversations();
     _pollTimer = Timer.periodic(
-      const Duration(seconds: 5),
-      (_) => _loadConversations(silent: true),
+      const Duration(seconds: 20),
+      (_) {
+        if (!mounted || !TickerMode.of(context)) return;
+        _loadConversations(silent: true);
+      },
     );
   }
 
@@ -58,6 +62,26 @@ class _InboxPageState extends State<InboxPage> {
   void dispose() {
     _pollTimer?.cancel();
     super.dispose();
+  }
+
+  void _markOpenedLocally(
+    List<String> orderIds, {
+    String? barterId,
+  }) {
+    if (!mounted) return;
+    final deps = AppScope.of(context);
+    setState(() {
+      for (final id in orderIds) {
+        _readLocally.add('order:$id');
+        _messageCountByOrder[id] = 0;
+        unawaited(deps.escrowRepository.markOrderMessagesRead(id));
+      }
+      if (barterId != null && barterId.isNotEmpty) {
+        _readLocally.add('barter:$barterId');
+        _messageCountByBarter[barterId] = 0;
+        unawaited(deps.barterDataSource.markMessagesRead(barterId));
+      }
+    });
   }
 
   Future<void> _loadConversations({bool silent = false}) async {
@@ -91,51 +115,37 @@ class _InboxPageState extends State<InboxPage> {
           }
         }
 
-        // Ambil jumlah pesan & cuplikan pesan terbaru untuk tiap order & barter aktif
-        final msgEntries = await Future.wait(
-          combined.take(25).map((o) async {
-            try {
-              final msgRes = await repo.fetchOrderMessages(o.orderId);
-              if (!msgRes.isFallback) {
-                return MapEntry(o.orderId, msgRes.data);
-              }
-            } catch (_) {}
-            return MapEntry(o.orderId, const <Map<String, dynamic>>[]);
-          }),
-        );
+        combined.sort((a, b) {
+          final da = a.lastMessageAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+          final db = b.lastMessageAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+          return db.compareTo(da);
+        });
 
-        final barterMsgEntries = await Future.wait(
-          barters.take(15).map((b) async {
-            try {
-              final msgs = await deps.barterDataSource.listMessages(b.id);
-              return MapEntry(b.id, msgs);
-            } catch (_) {}
-            return MapEntry(b.id, const <Map<String, dynamic>>[]);
-          }),
-        );
-
-        if (!mounted) return;
         setState(() {
           _liveOrders = combined;
           _liveBarters = barters;
-          for (final entry in msgEntries) {
-            _messageCountByOrder[entry.key] = entry.value.length;
-            if (entry.value.isNotEmpty) {
-              final lastText =
-                  (entry.value.last['isi_pesan'] ?? '').toString().trim();
-              if (lastText.isNotEmpty) {
-                _lastMessageByOrder[entry.key] = lastText;
-              }
+          for (final o in combined) {
+            final key = 'order:${o.orderId}';
+            if (o.unreadCount == 0) {
+              _readLocally.remove(key);
+            }
+            _messageCountByOrder[o.orderId] =
+                _readLocally.contains(key) ? 0 : o.unreadCount;
+            final lastText = (o.lastMessageText ?? '').trim();
+            if (lastText.isNotEmpty) {
+              _lastMessageByOrder[o.orderId] = lastText;
             }
           }
-          for (final entry in barterMsgEntries) {
-            _messageCountByBarter[entry.key] = entry.value.length;
-            if (entry.value.isNotEmpty) {
-              final lastText =
-                  (entry.value.last['isi_pesan'] ?? '').toString().trim();
-              if (lastText.isNotEmpty) {
-                _lastMessageByBarter[entry.key] = lastText;
-              }
+          for (final b in barters) {
+            final key = 'barter:${b.id}';
+            if (b.unreadCount == 0) {
+              _readLocally.remove(key);
+            }
+            _messageCountByBarter[b.id] =
+                _readLocally.contains(key) ? 0 : b.unreadCount;
+            final lastText = (b.lastMessageText ?? '').trim();
+            if (lastText.isNotEmpty) {
+              _lastMessageByBarter[b.id] = lastText;
             }
           }
         });
@@ -200,9 +210,12 @@ class _InboxPageState extends State<InboxPage> {
               ? '${latest.judulLayanan} (+${orders.length - 1} lainnya)'
               : '${latest.judulLayanan} · ${latest.statusPesanan}',
           lastMessage: latestSnippet,
-          time: latest.statusPesanan,
+          time: latest.lastMessageAt != null
+              ? formatRelativeTime(latest.lastMessageAt!.toLocal())
+              : latest.statusPesanan,
           messageCount: totalMessages,
           orders: orders,
+          sortAt: latest.lastMessageAt,
         ),
       );
     }
@@ -228,12 +241,21 @@ class _InboxPageState extends State<InboxPage> {
           contextLabel:
               '${b.deskripsiJasaPengaju} ⇄ ${b.deskripsiJasaPenerima}',
           lastMessage: lastMsg,
-          time: b.status,
+          time: b.lastMessageAt != null
+              ? formatRelativeTime(b.lastMessageAt!.toLocal())
+              : b.status,
           messageCount: count,
           barter: b,
+          sortAt: b.lastMessageAt,
         ),
       );
     }
+
+    items.sort((a, b) {
+      final da = a.sortAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+      final db = b.sortAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+      return db.compareTo(da);
+    });
 
     // 2. Demo data HANYA ditampilkan pada mode mock/unit test (`AppConfig.useMockData`),
     // tidak pernah ditampilkan kepada akun nyata pada mode live.
@@ -363,7 +385,10 @@ class _InboxPageState extends State<InboxPage> {
                           child: _ConversationCard(
                             item: visible[i],
                             messageCountByOrder: _messageCountByOrder,
-                            onReturned: _loadConversations,
+                            onOpenedOrder: (id) => _markOpenedLocally([id]),
+                            onOpenedBarter: (id) =>
+                                _markOpenedLocally(const [], barterId: id),
+                            onReturned: () => _loadConversations(silent: true),
                           ),
                         ),
                     ],
@@ -388,6 +413,7 @@ class _InboxItem {
     this.messageCount = 0,
     this.orders = const [],
     this.barter,
+    this.sortAt,
   });
 
   final ConversationKind kind;
@@ -399,17 +425,22 @@ class _InboxItem {
   final int messageCount;
   final List<EscrowOrderModel> orders;
   final BarterAgreementModel? barter;
+  final DateTime? sortAt;
 }
 
 class _ConversationCard extends StatelessWidget {
   const _ConversationCard({
     required this.item,
     required this.messageCountByOrder,
+    required this.onOpenedOrder,
+    required this.onOpenedBarter,
     required this.onReturned,
   });
 
   final _InboxItem item;
   final Map<String, int> messageCountByOrder;
+  final void Function(String orderId) onOpenedOrder;
+  final void Function(String barterId) onOpenedBarter;
   final VoidCallback onReturned;
 
   Future<void> _openConversation(BuildContext context) async {
@@ -469,6 +500,7 @@ class _ConversationCard extends StatelessWidget {
       );
 
       if (selectedOrder != null && context.mounted) {
+        onOpenedOrder(selectedOrder.orderId);
         await Navigator.of(context).pushNamed(
           AppRoutes.orderChat,
           arguments: selectedOrder,
@@ -476,6 +508,12 @@ class _ConversationCard extends StatelessWidget {
         onReturned();
       }
       return;
+    }
+
+    if (item.kind == ConversationKind.escrow && item.orders.isNotEmpty) {
+      onOpenedOrder(item.orders.first.orderId);
+    } else if (item.kind == ConversationKind.barter && item.barter != null) {
+      onOpenedBarter(item.barter!.id);
     }
 
     final route = switch (item.kind) {

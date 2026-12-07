@@ -124,7 +124,7 @@ class _CampusMapPageState extends State<CampusMapPage> {
                 TileLayer(
                   urlTemplate: AppConfig.mapTileUrl,
                   subdomains: AppConfig.mapTileSubdomains,
-                  retinaMode: RetinaMode.isHighDensity(context),
+                  retinaMode: false,
                   userAgentPackageName: AppConfig.osmUserAgent,
                   maxZoom: 19,
                 ),
@@ -215,8 +215,8 @@ class _CampusMapPageState extends State<CampusMapPage> {
                   children: [
                     SakuGlassContainer(
                       radius: 999,
-                      blur: 16,
-                      tint: AppColors.glassFill,
+                      blur: 0,
+                      tint: Colors.white.withValues(alpha: 0.94),
                       borderColor: AppColors.glassBorder,
                       boxShadow: AppShadows.card,
                       child: SizedBox(

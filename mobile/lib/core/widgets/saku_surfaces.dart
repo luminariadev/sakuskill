@@ -72,18 +72,28 @@ class SakuGlassContainer extends StatelessWidget {
       ),
       child: ClipRRect(
         borderRadius: br,
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
-          child: Container(
-            padding: padding,
-            decoration: BoxDecoration(
-              color: tint,
-              borderRadius: br,
-              border: Border.all(color: borderColor, width: borderWidth),
-            ),
-            child: child,
-          ),
-        ),
+        child: blur <= 0
+            ? Container(
+                padding: padding,
+                decoration: BoxDecoration(
+                  color: tint,
+                  borderRadius: br,
+                  border: Border.all(color: borderColor, width: borderWidth),
+                ),
+                child: child,
+              )
+            : BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+                child: Container(
+                  padding: padding,
+                  decoration: BoxDecoration(
+                    color: tint,
+                    borderRadius: br,
+                    border: Border.all(color: borderColor, width: borderWidth),
+                  ),
+                  child: child,
+                ),
+              ),
       ),
     );
   }

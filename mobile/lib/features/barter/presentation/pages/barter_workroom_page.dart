@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/config/app_config.dart';
 import '../../../../core/demo/demo_data.dart';
@@ -8,10 +10,13 @@ import '../../../../core/motion/saku_motion.dart';
 import '../../../../core/navigation/app_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimens.dart';
+import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/initials_avatar.dart';
 import '../../../../core/widgets/saku_buttons.dart';
+import '../../../../core/widgets/saku_form.dart';
 import '../../../../core/widgets/saku_screen.dart';
+import '../../../../core/widgets/saku_sheets.dart';
 import '../../../../core/widgets/saku_surfaces.dart';
 import '../../../auth/data/auth_session.dart';
 import '../../data/datasources/barter_remote_data_source.dart';
@@ -48,8 +53,11 @@ class _BarterWorkroomPageState extends State<BarterWorkroomPage> {
     if (b != null && b.id.isNotEmpty && !AppConfig.useMockData) {
       _refreshDetail(b.id);
       _pollTimer = Timer.periodic(
-        const Duration(seconds: 5),
-        (_) => _refreshDetail(b.id),
+        const Duration(seconds: 12),
+        (_) {
+          if (!mounted || !TickerMode.of(context)) return;
+          _refreshDetail(b.id);
+        },
       );
     }
   }
@@ -123,11 +131,28 @@ class _BarterWorkroomPageState extends State<BarterWorkroomPage> {
       case 'in_progress':
         return 2;
       case 'completion_requested':
-      case 'completed':
         return 3;
+      case 'completed':
+        return 4;
       default:
         return 0;
     }
+  }
+
+  Future<void> _openDeliverableSheet() async {
+    final draft = await showSakuSheet<_BarterDeliverableDraft>(
+      context,
+      builder: (_) => const _SubmitBarterDeliverableSheet(),
+    );
+    if (draft == null || !mounted) return;
+    await _runAction(
+      (ds, id) => ds.confirmCompletion(
+        id,
+        note: draft.notes,
+        tautanBerkas: draft.link,
+      ),
+      'Hasil karya & konfirmasi penyelesaian Anda tercatat.',
+    );
   }
 
   @override
@@ -242,6 +267,8 @@ class _BarterWorkroomPageState extends State<BarterWorkroomPage> {
               b?.deskripsiJasaPengaju ?? 'Desain UI Web Landing Page (Figma)',
           agreed: setujuPengaju,
           completed: selesaiPengaju,
+          deliverableLink: b?.tautanBerkasPengaju,
+          completionNote: b?.catatanKonfirmasiPengaju,
         ),
         _PartyTaskCard(
           roleTitle: 'KEWAJIBAN PENERIMA BARTER',
@@ -250,6 +277,8 @@ class _BarterWorkroomPageState extends State<BarterWorkroomPage> {
               b?.deskripsiJasaPenerima ?? 'Editing Video Teaser Reels 30 Detik',
           agreed: setujuPenerima,
           completed: selesaiPenerima,
+          deliverableLink: b?.tautanBerkasPenerima,
+          completionNote: b?.catatanKonfirmasiPenerima,
         ),
         if (isCancelledOrRejected)
           InfoBox(
@@ -331,10 +360,10 @@ class _BarterWorkroomPageState extends State<BarterWorkroomPage> {
           SakuButton(
             key: const Key('barter-submit'),
             label: _busy
-                ? 'Mengonfirmasi...'
+                ? 'Mengirim Hasil...'
                 : (iAlreadyDone
                     ? 'Menunggu Konfirmasi Mitra Lawan'
-                    : 'Konfirmasi Karya Barter Selesai'),
+                    : 'Kirim Hasil Karya & Konfirmasi Selesai'),
             variant: SakuButtonVariant.barter,
             onPressed: (_busy || iAlreadyDone)
                 ? null
@@ -345,21 +374,39 @@ class _BarterWorkroomPageState extends State<BarterWorkroomPage> {
                           .pushReplacementNamed(AppRoutes.barterDone);
                       return;
                     }
-                    _runAction(
-                      (ds, id) => ds.confirmCompletion(id),
-                      'Konfirmasi penyelesaian Anda tercatat.',
-                    );
+                    _openDeliverableSheet();
                   },
           ),
-        if (isCompleted)
+        if (isCompleted && b.sudahDiulas) ...[
+          InfoBox(
+            key: const Key('barter-already-reviewed'),
+            text:
+                '✓ Anda sudah memberikan ulasan (${b.ratingSaya ?? 5}★) untuk $partnerShort pada kontrak barter ini.',
+            tone: SakuTone.success,
+            fontWeight: FontWeight.w600,
+          ),
           SakuButton(
-            key: const Key('barter-mutual-review'),
-            label: 'Beri Rating & Ulasan untuk $partnerShort',
-            variant: SakuButtonVariant.barter,
+            key: const Key('barter-view-summary'),
+            label: 'Lihat Ringkasan Barter',
+            variant: SakuButtonVariant.outline,
             onPressed: () => Navigator.of(context).pushNamed(
               AppRoutes.barterDone,
               arguments: b,
             ),
+          ),
+        ] else if (isCompleted)
+          SakuButton(
+            key: const Key('barter-mutual-review'),
+            label: 'Beri Rating & Ulasan untuk $partnerShort',
+            variant: SakuButtonVariant.barter,
+            onPressed: () => Navigator.of(context)
+                .pushNamed(
+                  AppRoutes.barterDone,
+                  arguments: b,
+                )
+                .then((_) {
+              if (mounted) _refreshDetail(b.id);
+            }),
           ),
         SakuButton(
           label: 'Buka Chat Diskusi Barter',
@@ -393,6 +440,8 @@ class _PartyTaskCard extends StatelessWidget {
     required this.deliverable,
     required this.agreed,
     required this.completed,
+    this.deliverableLink,
+    this.completionNote,
   });
 
   final String roleTitle;
@@ -400,9 +449,27 @@ class _PartyTaskCard extends StatelessWidget {
   final String deliverable;
   final bool agreed;
   final bool completed;
+  final String? deliverableLink;
+  final String? completionNote;
+
+  Future<void> _openLink(BuildContext context, String url) async {
+    final uri = Uri.tryParse(url.trim());
+    if (uri == null || !uri.hasScheme) return;
+    final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!launched && context.mounted) {
+      await Clipboard.setData(ClipboardData(text: url.trim()));
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Tautan hasil kerja disalin ke papan klip.')),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    final link = deliverableLink?.trim();
+    final note = completionNote?.trim();
+
     return SakuCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -428,8 +495,169 @@ class _PartyTaskCard extends StatelessWidget {
               ),
             ],
           ),
+          if ((link != null && link.isNotEmpty) ||
+              (note != null && note.isNotEmpty))
+            InfoBox(
+              tone: SakuTone.barter,
+              padding: const EdgeInsets.all(10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 6,
+                children: [
+                  const Text(
+                    'Hasil Karya Terkirim:',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.barterText,
+                    ),
+                  ),
+                  if (link != null && link.isNotEmpty)
+                    Row(
+                      children: [
+                        Expanded(
+                          child: InkWell(
+                            onTap: () => _openLink(context, link),
+                            child: Text(
+                              link,
+                              style: AppTypography.mono.copyWith(
+                                fontSize: 11,
+                                color: AppColors.barter,
+                                decoration: TextDecoration.underline,
+                              ),
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Salin tautan hasil',
+                          visualDensity: VisualDensity.compact,
+                          onPressed: () async {
+                            await Clipboard.setData(ClipboardData(text: link));
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Tautan hasil kerja disalin.'),
+                              ),
+                            );
+                          },
+                          icon: const Icon(
+                            Icons.copy_rounded,
+                            size: 16,
+                            color: AppColors.barterText,
+                          ),
+                        ),
+                      ],
+                    ),
+                  if (note != null && note.isNotEmpty)
+                    Text(
+                      note,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                ],
+              ),
+            ),
         ],
       ),
+    );
+  }
+}
+
+class _BarterDeliverableDraft {
+  const _BarterDeliverableDraft({required this.link, required this.notes});
+
+  final String link;
+  final String notes;
+}
+
+class _SubmitBarterDeliverableSheet extends StatefulWidget {
+  const _SubmitBarterDeliverableSheet();
+
+  @override
+  State<_SubmitBarterDeliverableSheet> createState() =>
+      _SubmitBarterDeliverableSheetState();
+}
+
+class _SubmitBarterDeliverableSheetState
+    extends State<_SubmitBarterDeliverableSheet> {
+  final _linkCtrl = TextEditingController();
+  final _notesCtrl = TextEditingController();
+  bool _checked = false;
+
+  bool get _linkValid {
+    final uri = Uri.tryParse(_linkCtrl.text.trim());
+    return uri != null && uri.scheme == 'https' && uri.host.isNotEmpty;
+  }
+
+  @override
+  void dispose() {
+    _linkCtrl.dispose();
+    _notesCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final canSubmit = _linkValid && _checked;
+    return SakuSheetContent(
+      title: 'Kirim Hasil Karya Barter',
+      message:
+          'Lampirkan tautan berkas/pratinjau hasil pekerjaan (mis. Google Drive atau Figma) agar mitra dapat memeriksa sebelum konfirmasi final.',
+      body: [
+        SakuTextField(
+          fieldKey: const Key('barter-deliverable-link'),
+          controller: _linkCtrl,
+          label: 'Tautan Hasil Karya (Google Drive / Figma)',
+          hint: 'https://drive.google.com/...',
+          keyboardType: TextInputType.url,
+          onChanged: (_) => setState(() {}),
+        ),
+        InfoBox(
+          text: _linkValid
+              ? '✓ Tautan HTTPS valid & siap dikirim ke mitra.'
+              : _linkCtrl.text.trim().isEmpty
+                  ? 'Wajib diawali https:// (contoh: https://drive.google.com/...).'
+                  : 'Format tautan belum valid. Gunakan URL berawalan https://.',
+          tone: _linkValid
+              ? SakuTone.success
+              : (_linkCtrl.text.trim().isEmpty
+                  ? SakuTone.neutral
+                  : SakuTone.danger),
+          fontWeight: FontWeight.w500,
+        ),
+        SakuTextField(
+          fieldKey: const Key('barter-deliverable-notes'),
+          controller: _notesCtrl,
+          label: 'Catatan Hasil Karya',
+          hint: 'Ringkasan file, format hasil, atau catatan untuk mitra...',
+          minLines: 2,
+          maxLines: 4,
+        ),
+        const InfoBox(
+          text:
+              'Tips keamanan: Gunakan pratinjau/watermark atau akses View Only terlebih dahulu sampai kedua pihak sama-sama mengonfirmasi selesai.',
+          tone: SakuTone.barter,
+          fontWeight: FontWeight.w500,
+        ),
+        SakuCheckRow(
+          value: _checked,
+          onChanged: (v) => setState(() => _checked = v),
+          label: 'Hasil karya bagian saya sudah selesai dan siap ditinjau mitra.',
+          fontSize: 12,
+        ),
+      ],
+      confirmLabel: 'Kirim Hasil & Konfirmasi',
+      cancelLabel: 'Batal',
+      onConfirm: canSubmit
+          ? () => Navigator.of(context).pop(
+                _BarterDeliverableDraft(
+                  link: _linkCtrl.text.trim(),
+                  notes: _notesCtrl.text.trim(),
+                ),
+              )
+          : null,
     );
   }
 }

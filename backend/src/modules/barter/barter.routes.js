@@ -71,4 +71,8 @@ router.post('/:id/messages', validateRequest(createBarterMessageSchema), (req, r
   barterController.sendMessage(req, res, next)
 );
 
+router.post('/:id/read', validateRequest(barterIdParamSchema), (req, res, next) =>
+  barterController.markRead(req, res, next)
+);
+
 module.exports = router;

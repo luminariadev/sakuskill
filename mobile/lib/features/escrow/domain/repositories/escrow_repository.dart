@@ -30,6 +30,8 @@ abstract class EscrowRepository {
     required String isiPesan,
   });
 
+  Future<EscrowActionResult<void>> markOrderMessagesRead(String orderId);
+
   Future<EscrowActionResult<EscrowOrderModel>> createOrder({
     required String listingId,
     required String deskripsiKebutuhan,

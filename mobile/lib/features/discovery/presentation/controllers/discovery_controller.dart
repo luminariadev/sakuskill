@@ -74,12 +74,12 @@ class DiscoveryController extends ChangeNotifier {
 
   Future<void> init() async {
     if (_status != DiscoveryStatus.initial) return;
-    try {
-      _categories = await _getCategories();
-    } catch (_) {
-      _categories = const [];
-    }
-    await _load();
+    await Future.wait([
+      _getCategories()
+          .then((cats) => _categories = cats)
+          .catchError((_) => _categories = const []),
+      _load(),
+    ]);
   }
 
   Future<void> refresh({bool silent = false}) => _load(silent: silent);

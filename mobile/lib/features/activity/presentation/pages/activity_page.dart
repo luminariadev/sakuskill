@@ -42,8 +42,8 @@ class _ActivityPageState extends State<ActivityPage> {
     if (_initialized) return;
     _initialized = true;
     _loadOrders();
-    _pollTimer = Timer.periodic(const Duration(seconds: 8), (_) {
-      if (!mounted) return;
+    _pollTimer = Timer.periodic(const Duration(seconds: 20), (_) {
+      if (!mounted || !TickerMode.of(context)) return;
       _loadOrders(silent: true);
     });
   }
@@ -270,10 +270,12 @@ class _ActivityPageState extends State<ActivityPage> {
             _LiveBarterCard(
               barter: barter,
               onOpen: () => go(AppRoutes.barterWorkroom, arguments: barter),
+              onChat: () => go(AppRoutes.barterChat, arguments: barter),
             ),
       ] else
         _DemoBarterPreviewCard(
           onOpen: () => go(AppRoutes.barterWorkroom),
+          onChat: () => go(AppRoutes.barterChat),
         ),
       const SectionLabel('KELOLA & BANTUAN'),
       SakuCard(
@@ -383,10 +385,12 @@ class _LiveBarterCard extends StatelessWidget {
   const _LiveBarterCard({
     required this.barter,
     required this.onOpen,
+    required this.onChat,
   });
 
   final BarterAgreementModel barter;
   final VoidCallback onOpen;
+  final VoidCallback onChat;
 
   @override
   Widget build(BuildContext context) {
@@ -448,10 +452,28 @@ class _LiveBarterCard extends StatelessWidget {
               ),
             ],
           ),
-          SakuButton(
-            label: 'Buka Ruang Barter',
-            variant: SakuButtonVariant.barter,
-            onPressed: onOpen,
+          Row(
+            children: [
+              Expanded(
+                flex: 3,
+                child: SakuButton(
+                  label: 'Buka Ruang Barter',
+                  variant: SakuButtonVariant.barter,
+                  height: 44,
+                  onPressed: onOpen,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                flex: 2,
+                child: SakuButton(
+                  label: 'Chat',
+                  variant: SakuButtonVariant.outline,
+                  height: 44,
+                  onPressed: onChat,
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -460,9 +482,13 @@ class _LiveBarterCard extends StatelessWidget {
 }
 
 class _DemoBarterPreviewCard extends StatelessWidget {
-  const _DemoBarterPreviewCard({required this.onOpen});
+  const _DemoBarterPreviewCard({
+    required this.onOpen,
+    required this.onChat,
+  });
 
   final VoidCallback onOpen;
+  final VoidCallback onChat;
 
   @override
   Widget build(BuildContext context) {
@@ -486,10 +512,28 @@ class _DemoBarterPreviewCard extends StatelessWidget {
               _MilestoneTag(label: 'Konfirmasi 2 Pihak', done: false),
             ],
           ),
-          SakuButton(
-            label: 'Buka Ruang Barter',
-            variant: SakuButtonVariant.barter,
-            onPressed: onOpen,
+          Row(
+            children: [
+              Expanded(
+                flex: 3,
+                child: SakuButton(
+                  label: 'Buka Ruang Barter',
+                  variant: SakuButtonVariant.barter,
+                  height: 44,
+                  onPressed: onOpen,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                flex: 2,
+                child: SakuButton(
+                  label: 'Chat',
+                  variant: SakuButtonVariant.outline,
+                  height: 44,
+                  onPressed: onChat,
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -743,11 +787,27 @@ class _LiveOrderCard extends StatelessWidget {
               tone: SakuTone.warning,
               bordered: true,
             ),
-          SakuButton(label: actionLabel, onPressed: onPrimaryTap),
-          SakuButton(
-            label: asProvider ? 'Chat Klien' : 'Buka Chat Transaksi',
-            variant: SakuButtonVariant.outline,
-            onPressed: onChatTap,
+          Row(
+            children: [
+              Expanded(
+                flex: 3,
+                child: SakuButton(
+                  label: actionLabel,
+                  height: 44,
+                  onPressed: onPrimaryTap,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                flex: 2,
+                child: SakuButton(
+                  label: 'Chat',
+                  variant: SakuButtonVariant.outline,
+                  height: 44,
+                  onPressed: onChatTap,
+                ),
+              ),
+            ],
           ),
         ],
       ),

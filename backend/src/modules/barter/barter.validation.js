@@ -52,6 +52,12 @@ const confirmBarterCompletionSchema = z.object({
     id: z.string().uuid('Format ID barter harus berupa UUID yang valid.'),
   }),
   body: z.object({
+    tautan_berkas: z
+      .string()
+      .trim()
+      .min(5, 'Tautan berkas hasil barter minimal 5 karakter.')
+      .max(2000)
+      .optional(),
     catatan: z.string().trim().max(1000).optional(),
   }).optional().default({}),
 });

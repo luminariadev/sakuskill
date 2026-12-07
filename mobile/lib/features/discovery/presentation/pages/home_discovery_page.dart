@@ -1,9 +1,5 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 
-import '../../../../core/config/app_config.dart';
 import '../../../../core/di/app_dependencies.dart';
 import '../../../../core/motion/saku_motion.dart';
 import '../../../../core/navigation/app_router.dart';
@@ -42,38 +38,8 @@ class _HomeDiscoveryPageState extends State<HomeDiscoveryPage> {
         AccountFinanceStore.instance.refreshLive(
           escrowRepository: AppScope.of(context).escrowRepository,
         );
-        _hydrateProfilePhoto();
       });
     }
-  }
-
-  Future<void> _hydrateProfilePhoto() async {
-    if (AppConfig.useMockData) return;
-    final token = AuthSession.instance.accessToken;
-    if (token == null || token.isEmpty) return;
-    if (AuthSession.instance.photoUrl != null &&
-        AuthSession.instance.photoUrl!.isNotEmpty) {
-      return;
-    }
-    try {
-      final res = await http.get(
-        Uri.parse('${AppConfig.apiBaseUrl}/users/me'),
-        headers: {
-          'Accept': 'application/json',
-          'Authorization': 'Bearer $token',
-        },
-      ).timeout(AppConfig.networkTimeout);
-      if (!mounted || res.statusCode < 200 || res.statusCode >= 300) return;
-      final json = jsonDecode(utf8.decode(res.bodyBytes));
-      final data = json is Map<String, dynamic> ? json['data'] : null;
-      if (data is Map<String, dynamic>) {
-        final photo =
-            (data['foto_profil'] ?? data['foto_url'] ?? '').toString().trim();
-        if (photo.isNotEmpty) {
-          AuthSession.instance.updatePhotoUrl(photo);
-        }
-      }
-    } catch (_) {}
   }
 
   Future<void> _handleRefresh(DiscoveryController controller) async {

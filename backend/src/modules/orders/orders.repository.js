@@ -96,24 +96,29 @@ class OrdersRepository {
     if (rows.length === 0) return null;
 
     const order = rows[0];
-    const { rows: proposals } = await db.query(
-      `SELECT proposal_id, pengaju_id, harga_tawaran, deskripsi_ruang_lingkup, tenggat_usulan, status_proposal, dibuat_pada
-       FROM order_proposals WHERE order_id = $1 ORDER BY dibuat_pada ASC`,
-      [orderId]
-    );
-    const { rows: reviews } = await db.query(
-      `SELECT review_id, pemberi_id, penerima_id, rating, rating_kualitas, rating_ketepatan_waktu, komentar, dibuat_pada
-       FROM reviews WHERE order_id = $1`,
-      [orderId]
-    );
-    const { rows: extensions } = await db.query(
-      `SELECT extension_id, pengaju_id, tambahan_jam, alasan, status_persetujuan, dibuat_pada, diputuskan_pada
-       FROM order_time_extensions
-       WHERE order_id = $1
-       ORDER BY dibuat_pada DESC
-       LIMIT 1`,
-      [orderId]
-    );
+    const [proposalsRes, reviewsRes, extensionsRes] = await Promise.all([
+      db.query(
+        `SELECT proposal_id, pengaju_id, harga_tawaran, deskripsi_ruang_lingkup, tenggat_usulan, status_proposal, dibuat_pada
+         FROM order_proposals WHERE order_id = $1 ORDER BY dibuat_pada ASC`,
+        [orderId]
+      ),
+      db.query(
+        `SELECT review_id, pemberi_id, penerima_id, rating, rating_kualitas, rating_ketepatan_waktu, komentar, dibuat_pada
+         FROM reviews WHERE order_id = $1`,
+        [orderId]
+      ),
+      db.query(
+        `SELECT extension_id, pengaju_id, tambahan_jam, alasan, status_persetujuan, dibuat_pada, diputuskan_pada
+         FROM order_time_extensions
+         WHERE order_id = $1
+         ORDER BY dibuat_pada DESC
+         LIMIT 1`,
+        [orderId]
+      ),
+    ]);
+    const proposals = proposalsRes.rows;
+    const reviews = reviewsRes.rows;
+    const extensions = extensionsRes.rows;
 
     return {
       ...order,
@@ -165,13 +170,32 @@ class OrdersRepository {
       '  EXISTS (',
       '    SELECT 1 FROM reviews r',
       '    WHERE r.order_id = o.order_id AND r.pemberi_id = o.pelanggan_id',
-      '  ) AS sudah_diulas',
+      '  ) AS sudah_diulas,',
+      '  COALESCE(msg_stats.unread_count, 0)::int AS unread_count,',
+      '  COALESCE(msg_stats.total_messages, 0)::int AS jumlah_pesan,',
+      '  msg_stats.last_message_text AS pesan_terakhir_isi,',
+      '  msg_stats.last_message_sender_id AS pesan_terakhir_sender_id,',
+      '  msg_stats.last_message_at AS pesan_terakhir_pada',
       'FROM orders o',
       'JOIN users up ON up.user_id = o.pelanggan_id',
       'JOIN users uj ON uj.user_id = o.penyedia_id',
       'LEFT JOIN payments p ON p.order_id = o.order_id',
+      'LEFT JOIN chat_read_states crs ON crs.user_id = $1 AND crs.thread_type = \'order\' AND crs.thread_id = o.order_id',
+      'LEFT JOIN LATERAL (',
+      '  SELECT',
+      '    COUNT(*) AS total_messages,',
+      '    COUNT(*) FILTER (',
+      '      WHERE m.sender_id <> $1',
+      '        AND m.dibuat_pada > COALESCE(crs.last_read_at, \'1970-01-01\'::timestamptz)',
+      '    ) AS unread_count,',
+      '    (ARRAY_AGG(m.isi_pesan ORDER BY m.dibuat_pada DESC))[1] AS last_message_text,',
+      '    (ARRAY_AGG(m.sender_id ORDER BY m.dibuat_pada DESC))[1] AS last_message_sender_id,',
+      '    MAX(m.dibuat_pada) AS last_message_at',
+      '  FROM order_messages m',
+      '  WHERE m.order_id = o.order_id',
+      ') msg_stats ON TRUE',
       'WHERE ' + where.join(' AND '),
-      'ORDER BY o.dibuat_pada DESC;'
+      'ORDER BY COALESCE(msg_stats.last_message_at, o.diubah_pada, o.dibuat_pada) DESC;'
     ].join('\n');
 
     const { rows } = await db.query(sql, params);
@@ -180,6 +204,15 @@ class OrdersRepository {
       const isPaid = row.payment_status_kode === 'success';
       return {
         ...row,
+        unread_count: Number(row.unread_count || 0),
+        jumlah_pesan: Number(row.jumlah_pesan || 0),
+        pesan_terakhir: row.pesan_terakhir_isi
+          ? {
+              isi_pesan: row.pesan_terakhir_isi,
+              sender_id: row.pesan_terakhir_sender_id,
+              dibuat_pada: row.pesan_terakhir_pada,
+            }
+          : null,
         lawan_transaksi: {
           user_id: isProvider ? row.pelanggan_id : row.penyedia_id,
           nama: isProvider ? row.nama_pelanggan : row.nama_penyedia,

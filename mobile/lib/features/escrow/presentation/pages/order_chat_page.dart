@@ -53,11 +53,17 @@ class _OrderChatPageState extends State<OrderChatPage> {
 
     final order = _resolveOrder(context);
     if (order != null && order.orderId.isNotEmpty) {
+      unawaited(
+        AppScope.of(context)
+            .escrowRepository
+            .markOrderMessagesRead(order.orderId),
+      );
       _refreshOrderDetail(order.orderId);
       _loadMessages(order.orderId);
       _pollTimer = Timer.periodic(
-        const Duration(seconds: 3),
+        const Duration(seconds: 5),
         (_) {
+          if (!mounted) return;
           _loadMessages(order.orderId, silent: true);
           _refreshOrderDetail(order.orderId);
         },
@@ -190,6 +196,9 @@ class _OrderChatPageState extends State<OrderChatPage> {
       setState(() {
         _messages = res.data.map((e) => _mapJsonToChatMessage(e, myId)).toList();
       });
+      if (res.data.isNotEmpty) {
+        unawaited(repo.markOrderMessagesRead(orderId));
+      }
     } catch (_) {
       // Abaikan error saat background polling
     } finally {
@@ -521,10 +530,25 @@ class _OrderChatPageState extends State<OrderChatPage> {
             ? (currentOrder.pelangganId ?? '')
             : (currentOrder.penyediaId ?? ''));
 
+    final templates = isProvider
+        ? [
+            'Halo Kak, brief pesanan $orderCode sudah saya terima dan siap dikerjakan.',
+            'Estimasi pengerjaan $deadlineDays hari. Apakah ada referensi tambahan?',
+            'Draf pratinjau sedang saya siapkan, akan segera saya kirimkan tautannya.',
+            'Hasil kerja sudah selesai dikirim lewat tombol Kirim Hasil Karya.',
+          ]
+        : [
+            'Halo Kak, ini detail tambahan & referensi untuk pesanan $orderCode.',
+            'Apakah estimasi selesai tetap $deadlineDays hari?',
+            'Mohon kabari jika sudah ada pratinjau awal ya.',
+            'Link referensi aset: https://drive.google.com/',
+          ];
+
     return PinnedChatScaffold(
       loading: _loadingMessages,
       sending: _sendingMessage,
       messages: _messages,
+      quickTemplates: templates,
       emptyNotice: (currentOrder != null && currentOrder.orderId.isNotEmpty)
           ? 'Belum ada pesan. Mulai diskusi brief, detail pekerjaan, atau tenggat di bawah.'
           : null,

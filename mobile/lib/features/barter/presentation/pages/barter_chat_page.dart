@@ -48,10 +48,14 @@ class _BarterChatPageState extends State<BarterChatPage> {
 
     final b = _resolveBarter(context);
     if (b != null && b.id.isNotEmpty && !AppConfig.useMockData) {
+      unawaited(AppScope.of(context).barterDataSource.markMessagesRead(b.id));
       _loadMessages(b.id);
       _pollTimer = Timer.periodic(
-        const Duration(seconds: 3),
-        (_) => _loadMessages(b.id, silent: true),
+        const Duration(seconds: 5),
+        (_) {
+          if (!mounted) return;
+          _loadMessages(b.id, silent: true);
+        },
       );
     } else if (AppConfig.useMockData) {
       final now = DateTime.now();
@@ -104,6 +108,9 @@ class _BarterChatPageState extends State<BarterChatPage> {
       setState(() {
         _messages = raw.map((m) => _mapMsg(m, myId)).toList(growable: false);
       });
+      if (raw.isNotEmpty) {
+        unawaited(AppScope.of(context).barterDataSource.markMessagesRead(barterId));
+      }
     } catch (_) {
       // Abaikan gangguan polling sesaat
     } finally {
@@ -191,12 +198,20 @@ class _BarterChatPageState extends State<BarterChatPage> {
         ? '${b.deskripsiJasaPengaju} ⇄ ${b.deskripsiJasaPenerima}\nStatus: ${b.status} · Tenggat: ${formatDateId(b.tenggatPekerjaan)}'
         : '${DemoData.barter.mySkill} ⇄ ${DemoData.barter.partnerSkill}\nTenggat: 4 Hari Bersama';
 
+    final barterTemplates = [
+      'Halo, saya siap bertukar jasa sesuai kesepakatan Smart Barter ini.',
+      'Bagian saya sedang dikerjakan sesuai tenggat ${b != null ? formatDateId(b.tenggatPekerjaan) : 'bersama'}.',
+      'Tautan hasil kerja barter: https://drive.google.com/',
+      'Silakan cek hasil karya saya dan konfirmasi selesai di Ruang Kerja Barter.',
+    ];
+
     return PinnedChatScaffold(
       barter: true,
       loading: _loading,
       sending: _sending,
       hint: 'Ketik pesan diskusi barter...',
       messages: _messages,
+      quickTemplates: barterTemplates,
       emptyNotice: b != null
           ? 'Belum ada pesan. Diskusikan detail pengerjaan & tenggat barter bersama mitra Anda di bawah.'
           : null,
