@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sakuskill/app.dart';
 import 'package:sakuskill/core/di/app_dependencies.dart';
 import 'package:sakuskill/core/navigation/app_router.dart';
+import 'package:sakuskill/core/domain/status.dart';
+import 'package:sakuskill/core/storage/session_store.dart' as secure;
 import 'package:sakuskill/features/auth/data/auth_session.dart';
 
 void main() {
@@ -20,14 +22,27 @@ void main() {
     AuthSession.instance.clear();
   });
 
-  Future<void> pumpProfile(WidgetTester tester) async {
+  Future<void> pumpProfile(
+    WidgetTester tester, {
+    VerificationStatus verification = VerificationStatus.verified,
+  }) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
     await tester.pumpWidget(
       SakuSkillApp(
-        dependencies: AppDependencies.offline(),
+        dependencies: AppDependencies.offline(
+          initialSession: secure.AuthSession(
+            token: 'fake-jwt-token',
+            user: secure.SessionUser(
+              id: 'test-user-id',
+              name: 'Salma Nur Oktavia',
+              email: 'salma@gmail.com',
+              verification: verification,
+            ),
+          ),
+        ),
         initialRoute: AppRoutes.profile,
       ),
     );
@@ -78,5 +93,12 @@ void main() {
     // Sesi terhapus dan kembali ke Login
     expect(AuthSession.instance.isLoggedIn, isFalse);
     expect(find.text('Selamat Datang\nKembali'), findsOneWidget);
+  });
+
+  testWidgets('Profil: KTM belum diverifikasi tidak ditampilkan terverifikasi',
+      (tester) async {
+    await pumpProfile(tester, verification: VerificationStatus.unverified);
+    expect(find.text('KTM belum diverifikasi admin'), findsOneWidget);
+    expect(find.textContaining('KTM Terverifikasi'), findsNothing);
   });
 }

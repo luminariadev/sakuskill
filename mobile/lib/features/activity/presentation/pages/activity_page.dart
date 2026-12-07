@@ -564,6 +564,7 @@ class _LiveOrderCard extends StatelessWidget {
   final VoidCallback onPrimaryTap;
   final VoidCallback onChatTap;
 
+  /// -1 = belum ada dana ditahan (belum dibayar): semua langkah ○.
   int _milestoneStep() {
     switch (order.statusKode.toLowerCase()) {
       case 'in_progress':
@@ -573,7 +574,8 @@ class _LiveOrderCard extends StatelessWidget {
       case 'completed':
         return 3;
       default:
-        return 0;
+        // Sudah dibayar tapi belum mulai: ✓ Dana Ditahan, ● Dikerjakan.
+        return order.bolehLanjutInProgress ? 1 : -1;
     }
   }
 
@@ -604,6 +606,11 @@ class _LiveOrderCard extends StatelessWidget {
     }
 
     if (s == 'accepted' || s == 'disepakati') {
+      if (order.bolehLanjutInProgress) {
+        return asProvider
+            ? 'Pembayaran diterima · Silakan mulai mengerjakan'
+            : 'Pembayaran berhasil · Menunggu penyedia mulai mengerjakan';
+      }
       return asProvider
           ? 'Menunggu pelanggan menyelesaikan pembayaran'
           : 'Kesepakatan disetujui · Lanjutkan pembayaran';

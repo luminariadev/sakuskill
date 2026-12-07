@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/di/app_dependencies.dart';
+import '../../../../core/domain/status.dart';
 import '../../../../core/motion/saku_motion.dart';
 import '../../../../core/navigation/app_router.dart';
 import '../../../../core/state/account_finance_store.dart';
@@ -95,7 +96,14 @@ class _ProfilePageState extends State<ProfilePage> {
     final session = AuthSession.instance;
     final userName = session.userName ?? 'Mahasiswa SakuSkill';
     final userEmail = session.userEmail ?? '';
-    final userRole = session.userRole ?? 'Mahasiswa Dual-Mode';
+    // Semua akun berperan ganda (cari & tawarkan jasa) sejak pilihan peran
+    // dihapus dari registrasi; label peran lama dari server tidak dipakai.
+    const userRole = 'Cari & Tawarkan Jasa';
+    // Status verifikasi KTM dari sesi login (bukan teks tetap).
+    final verification =
+        AppScope.of(context).session.session.value?.user.verification ??
+            VerificationStatus.unverified;
+    final verified = verification == VerificationStatus.verified;
 
     return Scaffold(
       backgroundColor: AppColors.canvasLight,
@@ -212,21 +220,33 @@ class _ProfilePageState extends State<ProfilePage> {
                 const SizedBox(height: 14),
                 const Divider(height: 1),
                 const SizedBox(height: 12),
-                const Row(
+                Row(
                   children: [
                     Icon(
-                      Icons.verified_user_rounded,
+                      verified
+                          ? Icons.verified_user_rounded
+                          : Icons.schedule_rounded,
                       size: 16,
-                      color: AppColors.primary,
+                      color: verified ? AppColors.primary : AppColors.warningText,
                     ),
-                    SizedBox(width: 6),
+                    const SizedBox(width: 6),
                     Expanded(
                       child: Text(
-                        'KTM Terverifikasi · UIN Sunan Gunung Djati Bandung',
+                        key: const Key('profile-ktm-status'),
+                        switch (verification) {
+                          VerificationStatus.verified =>
+                            'KTM Terverifikasi · UIN Sunan Gunung Djati Bandung',
+                          VerificationStatus.rejected =>
+                            'Verifikasi KTM ditolak · Unggah ulang KTM',
+                          VerificationStatus.unverified =>
+                            'KTM belum diverifikasi admin',
+                        },
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w500,
-                          color: AppColors.primary,
+                          color: verified
+                              ? AppColors.primary
+                              : AppColors.warningText,
                         ),
                       ),
                     ),
