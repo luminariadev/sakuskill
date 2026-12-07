@@ -69,7 +69,7 @@ class OfflineDataBanner extends StatelessWidget {
           SizedBox(width: 8),
           Expanded(
             child: Text(
-              'Server belum terhubung — menampilkan data contoh sekitar kampus.',
+              'Server belum terhubung — menampilkan data contoh di sekitarmu.',
               style: TextStyle(fontSize: 11, color: Color(0xFF92400E)),
             ),
           ),

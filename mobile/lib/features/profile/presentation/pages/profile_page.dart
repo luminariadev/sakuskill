@@ -94,7 +94,7 @@ class _ProfilePageState extends State<ProfilePage> {
   @override
   Widget build(BuildContext context) {
     final session = AuthSession.instance;
-    final userName = session.userName ?? 'Mahasiswa SakuSkill';
+    final userName = session.userName ?? 'Pengguna SakuSkill';
     final userEmail = session.userEmail ?? '';
     // Semua akun berperan ganda (cari & tawarkan jasa) sejak pilihan peran
     // dihapus dari registrasi; label peran lama dari server tidak dipakai.
@@ -217,41 +217,39 @@ class _ProfilePageState extends State<ProfilePage> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 14),
-                const Divider(height: 1),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Icon(
-                      verified
-                          ? Icons.verified_user_rounded
-                          : Icons.schedule_rounded,
-                      size: 16,
-                      color: verified ? AppColors.primary : AppColors.warningText,
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        key: const Key('profile-ktm-status'),
-                        switch (verification) {
-                          VerificationStatus.verified =>
-                            'KTM Terverifikasi · UIN Sunan Gunung Djati Bandung',
-                          VerificationStatus.rejected =>
-                            'Verifikasi KTM ditolak · Unggah ulang KTM',
-                          VerificationStatus.unverified =>
-                            'KTM belum diverifikasi admin',
-                        },
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
-                          color: verified
-                              ? AppColors.primary
-                              : AppColors.warningText,
+                // SakuSkill untuk umum, bukan hanya mahasiswa: tampilkan
+                // status verifikasi akun yang netral, hanya bila sudah
+                // diputuskan admin (terverifikasi/ditolak).
+                if (verification != VerificationStatus.unverified) ...[
+                  const SizedBox(height: 14),
+                  const Divider(height: 1),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Icon(
+                        verified
+                            ? Icons.verified_user_rounded
+                            : Icons.error_outline_rounded,
+                        size: 16,
+                        color: verified ? AppColors.primary : AppColors.danger,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          key: const Key('profile-verification'),
+                          verified
+                              ? 'Akun terverifikasi'
+                              : 'Verifikasi akun ditolak · Hubungi Pusat Bantuan',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                            color: verified ? AppColors.primary : AppColors.danger,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
-                ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),
@@ -394,7 +392,7 @@ class _ProfilePageState extends State<ProfilePage> {
           const SizedBox(height: 12),
           const Center(
             child: Text(
-              'SakuSkill v1.0.0 · Marketplace Jasa Mahasiswa',
+              'SakuSkill v1.0.0 · Marketplace Jasa Lokal',
               style: TextStyle(
                 fontSize: 11,
                 color: AppColors.textMuted,

@@ -98,7 +98,7 @@ class _MyServicesPageState extends State<MyServicesPage> {
                 id: s.title,
                 title: s.title,
                 description:
-                    'Layanan profesional mahasiswa kampus Cibiru siap dikerjakan sesuai kesepakatan.',
+                    'Layanan profesional siap dikerjakan sesuai kesepakatan.',
                 price: 50000,
                 priceLabel: s.priceLabel,
                 days: s.days,

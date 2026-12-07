@@ -204,7 +204,7 @@ abstract final class AppRouter {
         return _placeholder(
           settings,
           title: 'AI Price Estimator',
-          subtitle: 'Rekomendasi tarif wajar mahasiswa',
+          subtitle: 'Rekomendasi tarif yang wajar',
           icon: Icons.auto_awesome_outlined,
           owner: 'Anggota 6 — AI & Security Engineer',
         );

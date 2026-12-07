@@ -341,7 +341,7 @@ class _ProfileSetupPageState extends State<ProfileSetupPage> {
   @override
   Widget build(BuildContext context) {
     final rawName = (AuthSession.instance.userName ?? '').trim();
-    final displayName = rawName.isEmpty ? 'Mahasiswa SakuSkill' : rawName;
+    final displayName = rawName.isEmpty ? 'Pengguna SakuSkill' : rawName;
     final hasPhoto = _photoBytes != null ||
         (_photoDataUri != null && _photoDataUri!.trim().isNotEmpty);
 

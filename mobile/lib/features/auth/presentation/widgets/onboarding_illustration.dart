@@ -15,7 +15,7 @@ class OnboardingIllustration extends StatelessWidget {
     final transparentBg = backgroundColor.withValues(alpha: 0);
 
     return Semantics(
-      label: 'Ilustrasi dua mahasiswa bertukar keahlian',
+      label: 'Ilustrasi dua orang bertukar keahlian',
       image: true,
       excludeSemantics: true,
       child: AspectRatio(

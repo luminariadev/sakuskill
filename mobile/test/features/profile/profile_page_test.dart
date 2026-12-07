@@ -49,14 +49,15 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('Halaman Profil: identitas, status verifikasi KTM, dan menu tampil',
+  testWidgets('Halaman Profil: identitas, status verifikasi akun, dan menu tampil',
       (tester) async {
     await pumpProfile(tester);
 
     expect(find.text('Profil & Akun'), findsOneWidget);
     expect(find.text('Salma Nur Oktavia'), findsOneWidget);
     expect(find.text('salma@gmail.com'), findsOneWidget);
-    expect(find.text('KTM Terverifikasi · UIN Sunan Gunung Djati Bandung'), findsOneWidget);
+    expect(find.text('Akun terverifikasi'), findsOneWidget);
+    expect(find.textContaining('KTM'), findsNothing);
     expect(find.text('Saldo'), findsOneWidget);
     expect(find.text('Lengkapi & Edit Profil'), findsOneWidget);
     expect(find.text('Kelola Jasa Saya'), findsOneWidget);
@@ -95,10 +96,11 @@ void main() {
     expect(find.text('Selamat Datang\nKembali'), findsOneWidget);
   });
 
-  testWidgets('Profil: KTM belum diverifikasi tidak ditampilkan terverifikasi',
+  testWidgets('Profil: akun belum diverifikasi tidak menampilkan label verifikasi/KTM',
       (tester) async {
     await pumpProfile(tester, verification: VerificationStatus.unverified);
-    expect(find.text('KTM belum diverifikasi admin'), findsOneWidget);
-    expect(find.textContaining('KTM Terverifikasi'), findsNothing);
+    expect(find.byKey(const Key('profile-verification')), findsNothing);
+    expect(find.textContaining('KTM'), findsNothing);
+    expect(find.textContaining('terverifikasi'), findsNothing);
   });
 }

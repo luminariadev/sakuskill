@@ -63,7 +63,7 @@ class WelcomePage extends StatelessWidget {
                       ),
                     ),
                     child: const Text(
-                      'Marketplace Jasa & Smart Barter Mahasiswa',
+                      'Marketplace Jasa & Smart Barter di Sekitarmu',
                       style: TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w700,
