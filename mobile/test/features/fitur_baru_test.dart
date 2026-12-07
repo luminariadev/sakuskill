@@ -37,7 +37,14 @@ void main() {
     expect(find.text('Pesan & Diskusi'), findsOneWidget);
     expect(find.byIcon(Icons.refresh), findsNothing);
     expect(find.textContaining('Sinkronisasi'), findsNothing);
-    expect(find.byType(RefreshIndicator), findsOneWidget);
+    // Beranda tetap terpasang di belakang tab, jadi cek milik tab Chat saja.
+    expect(
+      find.ancestor(
+        of: find.text('Pesan & Diskusi'),
+        matching: find.byType(RefreshIndicator),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('Sheet Isi Saldo: tombol tidak tertutup tombol navigasi HP',

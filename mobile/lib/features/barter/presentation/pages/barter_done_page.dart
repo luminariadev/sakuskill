@@ -6,6 +6,7 @@ import '../../../../core/di/app_dependencies.dart';
 import '../../../../core/motion/saku_motion.dart';
 import '../../../../core/navigation/app_router.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/saku_buttons.dart';
 import '../../../../core/widgets/saku_form.dart';
 import '../../../../core/widgets/saku_screen.dart';
@@ -111,7 +112,9 @@ class _BarterDonePageState extends State<BarterDonePage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Gagal mengirim ulasan barter: $e'),
+          content: Text(
+            friendlyErrorMessage(e, fallback: 'Gagal mengirim ulasan barter.'),
+          ),
           backgroundColor: Colors.red.shade700,
         ),
       );

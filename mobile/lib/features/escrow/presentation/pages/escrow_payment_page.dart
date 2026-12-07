@@ -131,7 +131,9 @@ class _EscrowPaymentPageState extends State<EscrowPaymentPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Gagal memproses pembayaran dompet: $e'),
+          content: Text(
+            friendlyErrorMessage(e, fallback: 'Gagal memproses pembayaran dompet.'),
+          ),
           backgroundColor: Colors.red.shade700,
         ),
       );
@@ -173,7 +175,9 @@ class _EscrowPaymentPageState extends State<EscrowPaymentPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Halaman pembayaran gagal dibuka. Coba lagi.'),
+          content: Text(
+            friendlyErrorMessage(e, fallback: 'Halaman pembayaran gagal dibuka. Coba lagi.'),
+          ),
           backgroundColor: Colors.red.shade700,
         ),
       );
@@ -225,7 +229,9 @@ class _EscrowPaymentPageState extends State<EscrowPaymentPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Status pembayaran gagal diperiksa. Coba lagi.'),
+          content: Text(
+            friendlyErrorMessage(e, fallback: 'Status pembayaran gagal diperiksa. Coba lagi.'),
+          ),
           backgroundColor: Colors.red.shade700,
         ),
       );
@@ -280,6 +286,9 @@ class _EscrowPaymentPageState extends State<EscrowPaymentPage> {
       if (!mounted) return;
 
       if (isSuccess) {
+        unawaited(
+          AccountFinanceStore.instance.refreshLive(escrowRepository: repo),
+        );
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
@@ -328,7 +337,9 @@ class _EscrowPaymentPageState extends State<EscrowPaymentPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Gagal memproses pembayaran: $e'),
+          content: Text(
+            friendlyErrorMessage(e, fallback: 'Gagal memproses pembayaran.'),
+          ),
           backgroundColor: Colors.red.shade700,
         ),
       );
@@ -347,15 +358,15 @@ class _EscrowPaymentPageState extends State<EscrowPaymentPage> {
         currentOrder?.judulLayanan ?? 'Desain Spanduk Katering Berkah';
     final rawAmount = currentOrder?.harga ?? demo.amount;
     final amount = formatRupiah(rawAmount);
-    final providerName =
-        currentOrder?.namaLawanTransaksi?.split(' ').first ?? 'Salma';
+    final providerName = currentOrder?.opponentDisplayName(
+          AuthSession.instance.userId,
+          'Mitra',
+        ).split(' ').first ??
+        'Mitra';
 
-    final myId = AuthSession.instance.userId;
-    final lawanRole = (currentOrder?.peranLawanTransaksi ?? '').toLowerCase();
-    final bool isProviderRole = currentOrder != null &&
-        ((currentOrder.penyediaId?.isNotEmpty == true && myId != null)
-            ? currentOrder.penyediaId!.toLowerCase() == myId.toLowerCase()
-            : lawanRole.contains('pelanggan'));
+    final bool isProviderRole =
+        currentOrder?.isCurrentUserProvider(AuthSession.instance.userId) ??
+            false;
 
     if (isProviderRole && !AppConfig.useMockData) {
       return SakuScreen(
@@ -523,7 +534,7 @@ class _EscrowPaymentPageState extends State<EscrowPaymentPage> {
           ),
         InfoBox(
           text:
-              'REKENING BERSAMA (ESCROW): Dana aman ditahan sistem dan hanya dilepas '
+              'REKENING BERSAMA: Dana aman ditahan sistem dan hanya dilepas '
               'ke $providerName setelah Anda memeriksa dan menyetujui hasil pekerjaan.',
           tone: SakuTone.escrow,
           fontWeight: FontWeight.w500,

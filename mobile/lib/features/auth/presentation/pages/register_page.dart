@@ -28,8 +28,12 @@ class _RegisterPageState extends State<RegisterPage> {
   final _phone = TextEditingController();
   final _password = TextEditingController();
   final _confirm = TextEditingController();
+  final _nim = TextEditingController();
+  final _major = TextEditingController();
+  final _campus = TextEditingController();
   final _domicile = TextEditingController();
 
+  String _userCategory = 'Mahasiswa';
   bool _agree = true;
   bool _submitted = false;
   bool _loading = false;
@@ -38,7 +42,17 @@ class _RegisterPageState extends State<RegisterPage> {
 
   @override
   void dispose() {
-    for (final c in [_name, _email, _phone, _password, _confirm, _domicile]) {
+    for (final c in [
+      _name,
+      _email,
+      _phone,
+      _password,
+      _confirm,
+      _nim,
+      _major,
+      _campus,
+      _domicile,
+    ]) {
       c.dispose();
     }
     super.dispose();
@@ -67,18 +81,18 @@ class _RegisterPageState extends State<RegisterPage> {
     setState(() => _loading = true);
 
     try {
-      final phone = _phone.text.trim();
-      final domicile = _domicile.text.trim();
-      final profileNotes = [
-        if (phone.isNotEmpty) 'WA: $phone',
-        if (domicile.isNotEmpty) 'Domisili: $domicile',
-      ].join(' · ');
+      final nim = _nim.text.trim();
+      final major = _major.text.trim();
+      final campus = _campus.text.trim();
 
       await auth.register(
         name: _name.text.trim(),
         email: _email.text.trim(),
         password: _password.text,
-        bio: profileNotes.isEmpty ? null : profileNotes,
+        userCategory: _userCategory,
+        nim: _userCategory == 'Mahasiswa' ? nim : null,
+        major: _userCategory == 'Mahasiswa' ? major : null,
+        campus: _userCategory == 'Mahasiswa' ? campus : null,
       );
 
       if (!mounted) return;
@@ -152,7 +166,7 @@ class _RegisterPageState extends State<RegisterPage> {
             fieldKey: const Key('register-name'),
             controller: _name,
             label: 'Nama Lengkap',
-            hint: 'Salma Nur Oktavia',
+            hint: 'Masukkan nama lengkap',
             textInputAction: TextInputAction.next,
             errorText: _serverErrors['nama'],
             onChanged: (_) => _clearServerError('nama'),
@@ -165,7 +179,7 @@ class _RegisterPageState extends State<RegisterPage> {
             fieldKey: const Key('register-email'),
             controller: _email,
             label: 'Alamat Email',
-            hint: 'salma@gmail.com',
+            hint: 'nama@email.com',
             keyboardType: TextInputType.emailAddress,
             textInputAction: TextInputAction.next,
             errorText: _serverErrors['email'],
@@ -179,7 +193,7 @@ class _RegisterPageState extends State<RegisterPage> {
             fieldKey: const Key('register-phone'),
             controller: _phone,
             label: 'Nomor WhatsApp Aktif',
-            hint: '081223456789',
+            hint: '08xxxxxxxxxx',
             keyboardType: TextInputType.phone,
             textInputAction: TextInputAction.next,
             validator: SakuValidators.compose([
@@ -213,10 +227,70 @@ class _RegisterPageState extends State<RegisterPage> {
               SakuValidators.matches(() => _password.text),
             ]),
           ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 8,
+            children: [
+              const Text('Status Pengguna', style: AppTypography.label),
+              Row(
+                children: [
+                  Expanded(
+                    child: ChoiceChip(
+                      key: const Key('register-category-mahasiswa'),
+                      label: const Center(child: Text('Mahasiswa')),
+                      selected: _userCategory == 'Mahasiswa',
+                      onSelected: (_) =>
+                          setState(() => _userCategory = 'Mahasiswa'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: ChoiceChip(
+                      key: const Key('register-category-umum'),
+                      label: const Center(child: Text('Umum')),
+                      selected: _userCategory == 'Umum',
+                      onSelected: (_) =>
+                          setState(() => _userCategory = 'Umum'),
+                    ),
+                  ),
+                ],
+              ),
+              const Text(
+                'Pilih Umum jika Anda bukan mahasiswa atau pendaftar umum.',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ],
+          ),
+          if (_userCategory == 'Mahasiswa') ...[
+            SakuTextField(
+              fieldKey: const Key('register-nim'),
+              controller: _nim,
+              label: 'NIM (Opsional, untuk verifikasi mahasiswa)',
+              hint: 'Masukkan NIM Anda',
+              textInputAction: TextInputAction.next,
+            ),
+            SakuTextField(
+              fieldKey: const Key('register-jurusan'),
+              controller: _major,
+              label: 'Jurusan / Program Studi (Opsional)',
+              hint: 'Masukkan jurusan / program studi',
+              textInputAction: TextInputAction.next,
+            ),
+            SakuTextField(
+              fieldKey: const Key('register-kampus'),
+              controller: _campus,
+              label: 'Asal Kampus (Opsional)',
+              hint: 'Masukkan nama perguruan tinggi',
+              textInputAction: TextInputAction.next,
+            ),
+          ],
           SakuTextField(
             controller: _domicile,
             label: 'Domisili / Lokasi Sekitar',
-            hint: 'Cibiru, Bandung Timur',
+            hint: 'Masukkan kota atau kecamatan domisili',
             textInputAction: TextInputAction.done,
           ),
           SakuCheckRow(

@@ -266,8 +266,19 @@ class EscrowRemoteDataSource {
     }
 
     final uri = Uri.parse('$_baseUrl/orders/$orderId/request-completion');
+    final cleanLink = tautanBerkas.trim();
+    final cleanNotes = catatanPenyedia.trim();
+    final cleanMockup = mockupUrl?.trim() ?? '';
     final response = await _client
-        .post(uri, headers: await _headers())
+        .post(
+          uri,
+          headers: await _headers(),
+          body: jsonEncode({
+            if (cleanLink.isNotEmpty) 'tautan_berkas': cleanLink,
+            if (cleanNotes.isNotEmpty) 'catatan_penyedia': cleanNotes,
+            if (cleanMockup.isNotEmpty) 'mockup_url': cleanMockup,
+          }),
+        )
         .timeout(AppConfig.networkTimeout);
 
     _parseResponse(response, uri);

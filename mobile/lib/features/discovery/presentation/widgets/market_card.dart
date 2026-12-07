@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/config/app_config.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimens.dart';
 import '../../../../core/theme/app_typography.dart';
@@ -47,7 +46,7 @@ class MarketCard extends StatelessWidget {
       return dist != null ? '$dist dari Anda' : '';
     }
     return [
-      if (dist != null) '$dist ${AppConfig.campusLabel}',
+      if (dist != null) '$dist dari Anda',
       if (listing.rating != null) '${listing.rating!.toStringAsFixed(1)} ★',
     ].join(' · ');
   }

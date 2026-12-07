@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/config/app_config.dart';
 import '../../../../core/di/app_dependencies.dart';
 import '../../../../core/motion/saku_motion.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -22,15 +23,19 @@ class AppealPage extends StatefulWidget {
 
 class _AppealPageState extends State<AppealPage> {
   final _progressCtrl = TextEditingController(
-    text: '80% Selesai (Draf Utama Siap Pakai)',
+    text: AppConfig.useMockData ? '80% Selesai (Draf Utama Siap Pakai)' : '',
   );
   final _linkCtrl = TextEditingController(
-    text: 'https://drive.google.com/salma/draf-spanduk-80percent.pdf',
+    text: AppConfig.useMockData
+        ? 'https://drive.google.com/salma/draf-spanduk-80percent.pdf'
+        : '',
   );
   final _chronologyCtrl = TextEditingController(
-    text: 'Saya sudah menyelesaikan 80% desain sebelum pembatalan '
-        'terjadi. File sudah dapat digunakan klien. Mohon pembagian '
-        'kompensasi 50:50.',
+    text: AppConfig.useMockData
+        ? 'Saya sudah menyelesaikan 80% desain sebelum pembatalan '
+            'terjadi. File sudah dapat digunakan klien. Mohon pembagian '
+            'kompensasi 50:50.'
+        : '',
   );
 
   bool _submitting = false;
@@ -144,10 +149,12 @@ class _AppealPageState extends State<AppealPage> {
         SakuTextField(
           controller: _progressCtrl,
           label: 'Estimasi Progres Kerja',
+          hint: 'Persentase progres pengerjaan (0-100%)',
         ),
         SakuTextField(
           controller: _linkCtrl,
           label: 'Tautan Berkas Kerja',
+          hint: 'https://... (tautan bukti pengerjaan)',
           keyboardType: TextInputType.url,
           maxLines: 3,
         ),
@@ -170,6 +177,7 @@ class _AppealPageState extends State<AppealPage> {
         SakuTextField(
           controller: _chronologyCtrl,
           label: 'Kronologi',
+          hint: 'Jelaskan kronologi dan bagian pekerjaan yang telah diselesaikan...',
           minLines: 3,
           maxLines: 6,
         ),

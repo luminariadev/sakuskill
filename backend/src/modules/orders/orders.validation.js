@@ -37,6 +37,17 @@ const orderIdParamSchema = z.object({
   }),
 });
 
+const requestCompletionSchema = z.object({
+  params: z.object({
+    id: z.string().uuid('Format ID order harus berupa UUID yang valid.'),
+  }),
+  body: z.object({
+    tautan_berkas: z.string().trim().min(5, 'Tautan berkas hasil kerja minimal 5 karakter.').max(2000).optional(),
+    catatan_penyedia: z.string().trim().max(2000).optional(),
+    mockup_url: z.string().trim().max(2000).optional(),
+  }).optional().default({}),
+});
+
 const createProposalSchema = z.object({
   params: z.object({
     id: z.string().uuid('Format ID order harus berupa UUID yang valid.'),
@@ -156,6 +167,7 @@ const decideTimeExtensionSchema = z.object({
 module.exports = {
   createOrderSchema,
   orderIdParamSchema,
+  requestCompletionSchema,
   createProposalSchema,
   acceptOrderSchema,
   reasonBodySchema,

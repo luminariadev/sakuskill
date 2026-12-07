@@ -5,7 +5,7 @@ import { AlertOctagon, EyeOff, Trash2, BellRing, Check, RotateCcw } from 'lucide
 export function GigModerationModal({ isOpen, onClose, gig, onModerate }) {
   const [action, setAction] = useState('Takedown Segera');
   const [notes, setNotes] = useState(
-    'Tindakan kurasi & penegakan kebijakan platform SakuSkill UIN Sunan Gunung Djati Bandung.'
+    'Tindakan kurasi & penegakan kebijakan platform SakuSkill.'
   );
   const [isSubmitting, setIsSubmitting] = useState(false);
 

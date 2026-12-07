@@ -16,14 +16,14 @@ export function EscrowPage({ escrowData }) {
   const filters = [
     'Semua',
     'Escrow Berbayar',
-    'Smart Barter Rp 0',
+    'Smart Barter',
     'Ditahan',
     'Selesai',
   ];
 
   const filtered = transactions.filter((t) => {
     if (activeFilter === 'Escrow Berbayar' && t.jenis !== 'Escrow Berbayar') return false;
-    if (activeFilter === 'Smart Barter Rp 0' && t.jenis !== 'Smart Barter Rp 0') return false;
+    if (activeFilter === 'Smart Barter' && !t.jenis?.startsWith('Smart Barter')) return false;
     if (
       activeFilter === 'Ditahan' &&
       !t.status_escrow?.toLowerCase().includes('ditahan') &&
@@ -75,20 +75,16 @@ export function EscrowPage({ escrowData }) {
       t.tanggal,
     ]);
 
-    const csvContent =
-      'data:text/csv;charset=utf-8,' +
-      [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
-
-    const encodedUri = encodeURI(csvContent);
+    const csvBody = [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
+    const blob = new Blob(['\ufeff' + csvBody], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute(
-      'download',
-      `Audit_Escrow_Barter_SakuSkill_${new Date().toISOString().slice(0, 10)}.csv`
-    );
+    link.href = url;
+    link.download = `Audit_Escrow_Barter_SakuSkill_${new Date().toISOString().slice(0, 10)}.csv`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
 
     setDownloadSuccess(true);
     setTimeout(() => setDownloadSuccess(false), 3000);
@@ -102,19 +98,19 @@ export function EscrowPage({ escrowData }) {
           <span>Monitoring Transaksi Escrow & Smart Barter</span>
         </h1>
         <p className="text-xs text-[#64748B] mt-1">
-          Buku besar real-time seluruh pesanan berbayar simulasi dan kontrak barter Rp 0 yang dibuat dari aplikasi mobile.
+          Buku besar seluruh pesanan berbayar dan kontrak Smart Barter yang dibuat dari aplikasi mobile.
         </p>
       </div>
 
       {/* Signature Emerald Hero Card (Matching Mobile WalletPage) */}
       <div className="hero-emerald-card p-6 md:p-7 text-white relative overflow-hidden">
         <div className="absolute -right-12 -top-12 w-56 h-56 rounded-full bg-emerald-400/15 blur-2xl pointer-events-none"></div>
-        <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 relative z-10">
-          <div className="space-y-4 flex-1">
+        <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 relative z-10 min-w-0">
+          <div className="space-y-4 flex-1 min-w-0 w-full">
             <div className="flex items-center gap-2.5 flex-wrap">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-white/10 border border-emerald-300/30 text-emerald-200">
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-300" />
-                <span>{escrowData?.badge_status || 'SIMULASI ESCROW & BARTER'}</span>
+                <span>{escrowData?.badge_status || 'ESCROW & SMART BARTER'}</span>
               </span>
             </div>
 
@@ -137,7 +133,7 @@ export function EscrowPage({ escrowData }) {
                 <span className="text-sm font-extrabold tabular-nums">{orderCount} Order</span>
               </div>
               <div className="rounded-2xl bg-white/10 border border-white/15 px-4 py-3">
-                <span className="text-[10.5px] text-emerald-200/80 block">Smart Barter Rp 0</span>
+                <span className="text-[10.5px] text-emerald-200/80 block">Smart Barter</span>
                 <span className="text-sm font-extrabold tabular-nums">{barterCount} Kontrak</span>
               </div>
             </div>
@@ -164,14 +160,15 @@ export function EscrowPage({ escrowData }) {
 
       {/* Filter & Search */}
       <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4">
-        <div className="flex items-center gap-1.5 p-1.5 rounded-2xl clay-tile overflow-x-auto">
+        <div className="flex flex-wrap items-center gap-1.5 p-1.5 rounded-2xl clay-tile">
           {filters.map((f) => (
             <button
               key={f}
+              type="button"
               onClick={() => setActiveFilter(f)}
-              className={`px-3.5 py-2 rounded-xl text-xs font-bold transition shrink-0 ${
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 ${
                 activeFilter === f
-                  ? 'clay-btn-primary'
+                  ? 'clay-btn-primary text-white'
                   : 'text-[#64748B] hover:text-[#0F172A] hover:bg-[#F0F4F2]'
               }`}
             >
@@ -180,7 +177,7 @@ export function EscrowPage({ escrowData }) {
           ))}
         </div>
 
-        <div className="relative w-full lg:w-72">
+        <div className="relative w-full lg:w-72 shrink-0">
           <Search className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
@@ -198,31 +195,30 @@ export function EscrowPage({ escrowData }) {
           <table className="w-full text-left text-xs">
             <thead className="bg-[#F7FAF8] text-[#64748B] font-bold border-b border-[#E6EFEA] uppercase tracking-wider text-[10px]">
               <tr>
-                <th className="py-3 px-3.5">Kode</th>
-                <th className="py-3 px-3">Jenis & Layanan</th>
-                <th className="py-3 px-3">Pihak Terlibat</th>
-                <th className="py-3 px-3">Nominal</th>
-                <th className="py-3 px-3">Status Escrow</th>
-                <th className="py-3 px-3">Status Transaksi</th>
-                <th className="py-3 px-3.5 text-right">Pembaruan</th>
+                <th className="py-2.5 px-2.5">Kode</th>
+                <th className="py-2.5 px-2">Jenis &amp; Layanan</th>
+                <th className="py-2.5 px-2">Pihak Terlibat</th>
+                <th className="py-2.5 px-2">Nominal</th>
+                <th className="py-2.5 px-2">Status</th>
+                <th className="py-2.5 px-2.5 text-right">Pembaruan</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#EEF3F0]">
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-12 text-center text-[#64748B] text-xs">
+                  <td colSpan={6} className="py-12 text-center text-[#64748B] text-xs">
                     Belum ada transaksi pesanan atau Smart Barter yang cocok dengan filter ini.
                   </td>
                 </tr>
               ) : (
                 filtered.map((row) => (
-                  <tr key={`${row.id}-${row.raw_id}`} className="hover:bg-[#F7FAF8] transition">
-                    <td className="py-3.5 px-3.5 font-mono font-extrabold text-[#059669] whitespace-nowrap">
+                  <tr key={`${row.id}-${row.raw_id}`} className="hover:bg-[#F7FAF8]">
+                    <td className="py-2.5 px-2.5 font-mono font-extrabold text-[#059669] whitespace-nowrap text-[11px]">
                       {row.id}
                     </td>
-                    <td className="py-3.5 px-3 max-w-[190px]">
+                    <td className="py-2.5 px-2 max-w-[145px]">
                       <span
-                        className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold mb-1 ${
+                        className={`inline-block px-2 py-0.5 rounded-full text-[9.5px] font-bold mb-1 ${
                           row.jenis.includes('Barter')
                             ? 'bg-[#F3E8FF] text-[#7E22CE]'
                             : 'bg-[#EFF6FF] text-[#2563EB]'
@@ -230,24 +226,24 @@ export function EscrowPage({ escrowData }) {
                       >
                         {row.jenis}
                       </span>
-                      <p className="font-bold text-[#0F172A] truncate">{row.judul}</p>
+                      <p className="font-bold text-[#0F172A] truncate text-[11.5px]">{row.judul}</p>
                     </td>
-                    <td className="py-3.5 px-3 font-semibold text-[#0F172A] max-w-[165px]">
+                    <td className="py-2.5 px-2 font-semibold text-[#0F172A] max-w-[125px] break-words text-[11px]">
                       {row.pihak}
                     </td>
-                    <td className="py-3.5 px-3 font-mono font-bold text-[#0F172A] tabular-nums whitespace-nowrap">
+                    <td className="py-2.5 px-2 font-mono font-bold text-[#0F172A] tabular-nums whitespace-nowrap text-[11px]">
                       {row.nominal}
                     </td>
-                    <td className="py-3.5 px-3 whitespace-nowrap">
-                      <StatusBadge
-                        status={row.status_escrow}
-                        tone={row.jenis.includes('Barter') ? 'purple' : undefined}
-                      />
+                    <td className="py-2.5 px-2">
+                      <div className="flex flex-col items-start gap-1">
+                        <StatusBadge
+                          status={row.status_escrow}
+                          tone={row.jenis.includes('Barter') ? 'purple' : undefined}
+                        />
+                        <StatusBadge status={row.status_pesanan} />
+                      </div>
                     </td>
-                    <td className="py-3.5 px-3 whitespace-nowrap">
-                      <StatusBadge status={row.status_pesanan} />
-                    </td>
-                    <td className="py-3.5 px-3.5 text-right text-[#64748B] whitespace-nowrap">
+                    <td className="py-2.5 px-2.5 text-right text-[#64748B] whitespace-nowrap text-[11px]">
                       {row.tanggal}
                     </td>
                   </tr>

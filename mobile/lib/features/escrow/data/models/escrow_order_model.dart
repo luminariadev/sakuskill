@@ -122,10 +122,37 @@ class EscrowOrderModel {
 
   /// Helper untuk menentukan peran pengguna saat ini pada transaksi ini.
   bool adalahPelanggan(String currentUserId) =>
-      pelangganId != null && pelangganId == currentUserId;
+      pelangganId != null &&
+      pelangganId!.toLowerCase() == currentUserId.toLowerCase();
 
   bool adalahPenyedia(String currentUserId) =>
-      penyediaId != null && penyediaId == currentUserId;
+      penyediaId != null &&
+      penyediaId!.toLowerCase() == currentUserId.toLowerCase();
+
+  bool isCurrentUserProvider([String? userId]) {
+    final uid = (userId ?? AuthSession.instance.userId ?? '').trim();
+    if (uid.isNotEmpty) {
+      if (penyediaId != null && penyediaId!.trim().isNotEmpty) {
+        return penyediaId!.trim().toLowerCase() == uid.toLowerCase();
+      }
+      if (pelangganId != null && pelangganId!.trim().isNotEmpty) {
+        return pelangganId!.trim().toLowerCase() != uid.toLowerCase();
+      }
+    }
+    return (peranLawanTransaksi ?? '').toLowerCase().contains('pelanggan');
+  }
+
+  String opponentDisplayName([String? userId, String fallback = 'Mitra SakuSkill']) {
+    final raw = (namaLawanTransaksi ?? '').trim();
+    if (raw.isNotEmpty) return raw;
+    return fallback;
+  }
+
+  String opponentRoleLabel([String? userId]) {
+    final explicit = (peranLawanTransaksi ?? '').trim();
+    if (explicit.isNotEmpty) return explicit;
+    return isCurrentUserProvider(userId) ? 'Pelanggan' : 'Penyedia Jasa';
+  }
 
   static int _parseMoney(dynamic raw) {
     if (raw is num) return raw.round();
@@ -212,7 +239,8 @@ class EscrowOrderModel {
 
     final orderId = (json['order_id'] ?? '') as String;
     final statusKode = (json['status_kode'] ?? 'requested') as String;
-    final paymentKode = payment?['status_kode'] as String?;
+    final paymentKode =
+        (payment?['status_kode'] ?? json['payment_status_kode']) as String?;
 
     final rawTenggat = (kesepakatan?['deadline'] ??
         json['tenggat_pekerjaan'] ??
@@ -231,9 +259,7 @@ class EscrowOrderModel {
     final computedLate = (sla?['is_terlambat'] as bool?) ??
         (parsedTenggat != null && !isTerminal && parsedTenggat.isBefore(now));
     final computedRemaining = (sla?['detik_tersisa'] as num?)?.toInt() ??
-        (parsedTenggat != null
-            ? parsedTenggat.difference(now).inSeconds.clamp(0, 31536000)
-            : null);
+        parsedTenggat?.difference(now).inSeconds.clamp(0, 31536000);
     final computedLateSeconds =
         (parsedTenggat != null && !isTerminal && parsedTenggat.isBefore(now))
             ? now.difference(parsedTenggat).inSeconds
@@ -253,6 +279,33 @@ class EscrowOrderModel {
     final remRev = ((revisi?['sisa_kesempatan'] ?? (maxRev - usedRev)) as num)
         .toInt()
         .clamp(0, maxRev);
+
+    final pelangganId = (json['pelanggan_id'] as String?)?.trim();
+    final penyediaId = (json['penyedia_id'] as String?)?.trim();
+    final sessionUid = myId;
+    final viewerIsProvider = sessionUid != null &&
+        sessionUid.isNotEmpty &&
+        penyediaId != null &&
+        penyediaId.toLowerCase() == sessionUid;
+    final viewerIsCustomer = sessionUid != null &&
+        sessionUid.isNotEmpty &&
+        pelangganId != null &&
+        pelangganId.toLowerCase() == sessionUid;
+
+    final rawNamaPelanggan = (json['nama_pelanggan'] as String?)?.trim();
+    final rawNamaPenyedia = (json['nama_penyedia'] as String?)?.trim();
+    final resolvedOpponentName = (lawan?['nama'] as String?)?.trim().isNotEmpty == true
+        ? (lawan!['nama'] as String).trim()
+        : viewerIsProvider
+            ? (rawNamaPelanggan ?? rawNamaPenyedia)
+            : viewerIsCustomer
+                ? (rawNamaPenyedia ?? rawNamaPelanggan)
+                : (rawNamaPenyedia ?? rawNamaPelanggan);
+    final resolvedOpponentRole = (lawan?['peran'] as String?)?.trim().isNotEmpty == true
+        ? (lawan!['peran'] as String).trim()
+        : viewerIsProvider
+            ? 'Pelanggan'
+            : (rawNamaPenyedia != null ? 'Penyedia Jasa' : null);
 
     return EscrowOrderModel(
       orderId: orderId,
@@ -281,23 +334,17 @@ class EscrowOrderModel {
       paymentStatusKode: paymentKode,
       bolehLanjutInProgress:
           (relasiOrder?['boleh_lanjut_in_progress'] as bool?) ??
+              (json['boleh_lanjut_in_progress'] as bool?) ??
               (paymentKode == 'success'),
-      sudahDiulas: reviews?.isNotEmpty ?? false,
+      sudahDiulas:
+          (json['sudah_diulas'] as bool?) ?? (reviews?.isNotEmpty ?? false),
       listingId: (json['gig_id'] ?? json['listing_id']) as String?,
-      pelangganId: json['pelanggan_id'] as String?,
-      penyediaId: json['penyedia_id'] as String?,
+      pelangganId: pelangganId,
+      penyediaId: penyediaId,
       labelStepper:
           (json['label_stepper'] ?? json['status_pesanan']) as String?,
-      // Saya penyedia → lawan = pelanggan; selain itu lawan = penyedia.
-      namaLawanTransaksi: (lawan?['nama'] ??
-          (iAmProvider
-              ? (json['nama_pelanggan'] ?? json['nama_penyedia'])
-              : (json['nama_penyedia'] ?? json['nama_pelanggan']))) as String?,
-      peranLawanTransaksi: (lawan?['peran'] ??
-          (iAmProvider
-              ? (json['nama_pelanggan'] != null ? 'Pelanggan' : null)
-              : (json['nama_penyedia'] != null ? 'Penyedia Jasa' : null)))
-          as String?,
+      namaLawanTransaksi: resolvedOpponentName,
+      peranLawanTransaksi: resolvedOpponentRole,
       lawanTerakhirAktif: DateTime.tryParse(
         ((iAmProvider
                     ? json['terakhir_aktif_pelanggan']
@@ -316,9 +363,12 @@ class EscrowOrderModel {
           json['snapshot_ketentuan'] ??
           brief?['catatan']) as String?,
       lampiranKlien: brief?['lampiran_klien'] as String?,
-      tautanBerkas: deliverable?['tautan_berkas'] as String?,
-      catatanPenyedia: deliverable?['catatan_penyedia'] as String?,
-      mockupUrl: deliverable?['mockup_url'] as String?,
+      tautanBerkas:
+          (deliverable?['tautan_berkas'] ?? json['tautan_berkas']) as String?,
+      catatanPenyedia: (deliverable?['catatan_penyedia'] ??
+          json['catatan_penyedia']) as String?,
+      mockupUrl:
+          (deliverable?['mockup_url'] ?? json['mockup_url']) as String?,
       batasRevisi: maxRev,
       revisiTerpakai: usedRev,
       sisaRevisi: remRev,

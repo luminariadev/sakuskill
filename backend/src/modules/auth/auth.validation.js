@@ -24,6 +24,10 @@ const registerSchema = z.object({
       .optional()
       .nullable(),
     peran: z.enum(['Pelanggan', 'Penyedia Jasa']).optional(),
+    kategori_pengguna: z.enum(['Mahasiswa', 'Umum']).optional().default('Mahasiswa'),
+    nim: z.string().trim().max(40, 'NIM maksimal 40 karakter.').optional().nullable(),
+    jurusan: z.string().trim().max(120, 'Jurusan maksimal 120 karakter.').optional().nullable(),
+    asal_kampus: z.string().trim().max(160, 'Asal kampus maksimal 160 karakter.').optional().nullable(),
   }),
 });
 

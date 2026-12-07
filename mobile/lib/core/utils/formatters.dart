@@ -101,4 +101,49 @@ String formatDateId(DateTime dt) {
   return '$d $monthStr ${local.year}';
 }
 
+/// Mengubah exception teknis (SocketException, ClientException, URI internal,
+/// atau prefix kode) menjadi pesan ramah berbahasa Indonesia untuk pengguna.
+String friendlyErrorMessage(
+  Object error, {
+  String fallback = 'Terjadi kendala saat memproses permintaan. Silakan coba lagi.',
+}) {
+  final raw = error.toString().trim();
+  final lower = raw.toLowerCase();
+
+  if (lower.contains('socketexception') ||
+      lower.contains('clientexception') ||
+      lower.contains('failed host lookup') ||
+      lower.contains('connection abort') ||
+      lower.contains('connection refused') ||
+      lower.contains('network is unreachable') ||
+      lower.contains('handshakeexception') ||
+      lower.contains('xmlhttprequest')) {
+    return 'Koneksi ke server terputus. Periksa jaringan internet Anda lalu coba lagi.';
+  }
+  if (lower.contains('timeoutexception') || lower.contains('timed out')) {
+    return 'Koneksi ke server melebihi batas waktu. Silakan coba lagi beberapa saat.';
+  }
+  if (lower.contains('formatexception')) {
+    return 'Respons server tidak dapat dibaca. Silakan muat ulang halaman.';
+  }
+
+  final stripped = raw
+      .replaceFirst(
+        RegExp(
+          r'^(?:EscrowException|Exception|HttpException|FormatException)(?:\s*\[[^\]]+\])?:\s*',
+        ),
+        '',
+      )
+      .trim();
+
+  if (stripped.isEmpty ||
+      stripped.contains('uri=') ||
+      stripped.contains('errno =') ||
+      stripped.contains('http://') ||
+      stripped.contains('https://')) {
+    return fallback;
+  }
+  return stripped;
+}
+
 

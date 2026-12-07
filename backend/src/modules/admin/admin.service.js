@@ -262,7 +262,7 @@ class AdminService {
     return {
       kpi: {
         pengguna_terverifikasi: {
-          label: 'Total Mahasiswa Terdaftar',
+          label: 'Total Pengguna Terdaftar',
           value: Number(userStats.total || 0),
           subtext: `${Number(userStats.terverifikasi || 0)} terverifikasi · ${Number(userStats.belum_terverifikasi || 0)} menunggu`,
           trend: Number(userStats.total || 0) > 0 ? 'up' : 'neutral',
@@ -332,6 +332,10 @@ class AdminService {
         u.deskripsi_profil,
         u.foto_profil,
         COALESCE(u.saldo_dompet, 100000.00) AS saldo_dompet,
+        COALESCE(u.kategori_pengguna, 'Mahasiswa') AS kategori_pengguna,
+        u.nim,
+        u.jurusan,
+        u.asal_kampus,
         COALESCE(u.status_akun, 'Aktif') AS status_akun,
         u.catatan_sanksi,
         u.dibuat_pada,
@@ -374,7 +378,15 @@ class AdminService {
       nama: u.nama,
       email: u.email,
       peran: u.peran,
-      kampus: CAMPUS_LABEL,
+      kategori_pengguna: u.kategori_pengguna || 'Mahasiswa',
+      nim: u.nim || null,
+      jurusan: u.jurusan || null,
+      asal_kampus: u.asal_kampus || null,
+      kampus:
+        u.asal_kampus ||
+        ((u.kategori_pengguna || 'Mahasiswa') === 'Umum'
+          ? 'Umum / Non-Mahasiswa'
+          : 'Belum diisi'),
       deskripsi_profil: u.deskripsi_profil || '',
       foto_profil: u.foto_profil || null,
       saldo_dompet: Number(u.saldo_dompet ?? 100000),
@@ -763,6 +775,23 @@ class AdminService {
     return cases;
   }
 
+  async _creditDisputeWallet(client, { userId, nominal, tipe, judul, catatan, referensi }) {
+    const amount = Math.round(Number(nominal) || 0);
+    if (!userId || amount <= 0) return;
+    const { rowCount } = await client.query(
+      `INSERT INTO wallet_mutations (user_id, tipe, nominal, judul, catatan, referensi)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       ON CONFLICT (referensi) DO NOTHING`,
+      [userId, tipe, amount, judul, catatan, referensi]
+    );
+    if (rowCount > 0) {
+      await client.query(
+        'UPDATE users SET saldo_dompet = COALESCE(saldo_dompet, 0) + $1 WHERE user_id = $2',
+        [amount, userId]
+      );
+    }
+  }
+
   async resolveDispute(caseId, verdictType, considerationNotes, adminId) {
     if (!isUuid(caseId)) {
       throw new AppError('ID perkara sengketa harus berupa UUID yang valid.', 400, 'INVALID_UUID');
@@ -777,7 +806,7 @@ class AdminService {
       let reportRow = null;
 
       const { rows: directOrders } = await client.query(
-        'SELECT order_id, harga_kesepakatan FROM orders WHERE order_id = $1 LIMIT 1',
+        'SELECT order_id, harga_kesepakatan, pelanggan_id, penyedia_id, snapshot_judul FROM orders WHERE order_id = $1 LIMIT 1',
         [caseId]
       );
       if (directOrders.length > 0) {
@@ -791,7 +820,7 @@ class AdminService {
           reportRow = directReports[0];
           if (reportRow.target_tipe === 'Pesanan') {
             const { rows: ord } = await client.query(
-              'SELECT order_id, harga_kesepakatan FROM orders WHERE order_id = $1 LIMIT 1',
+              'SELECT order_id, harga_kesepakatan, pelanggan_id, penyedia_id, snapshot_judul FROM orders WHERE order_id = $1 LIMIT 1',
               [reportRow.target_id]
             );
             orderRow = ord[0] || null;
@@ -841,7 +870,7 @@ class AdminService {
       };
 
       const chosen = verdictMapping[verdictType] || verdictMapping.SPLIT_50_50;
-      const reasonText = (considerationNotes || 'Putusan arbitrase administrator kampus').trim();
+      const reasonText = (considerationNotes || 'Putusan mediasi administrator').trim();
 
       if (orderRow) {
         await client.query(
@@ -870,6 +899,31 @@ class AdminService {
            WHERE target_tipe = 'Pesanan' AND target_id = $3 AND status_penanganan != 'Selesai'`,
           [`${chosen.label}: ${reasonText}`, isUuid(adminId) ? adminId : null, orderRow.order_id]
         );
+
+        const { rows: paidRows } = await client.query(
+          `SELECT status_kode FROM payments WHERE order_id = $1 AND status_kode = 'success' LIMIT 1`,
+          [orderRow.order_id]
+        );
+        if (paidRows.length > 0) {
+          const shortOrder = shortCode('ORD', orderRow.order_id);
+          const noteBase = `${chosen.label} · ${orderRow.snapshot_judul || shortOrder} (${shortOrder})`;
+          await this._creditDisputeWallet(client, {
+            userId: orderRow.pelanggan_id,
+            nominal: chosen.pembagian.klien,
+            tipe: 'escrow_refund',
+            judul: 'Putusan Mediasi (Pengembalian Dana)',
+            catatan: noteBase,
+            referensi: `DISPUTE-REFUND-${orderRow.order_id}`,
+          });
+          await this._creditDisputeWallet(client, {
+            userId: orderRow.penyedia_id,
+            nominal: chosen.pembagian.penyedia,
+            tipe: 'escrow_release',
+            judul: 'Putusan Mediasi (Pelepasan Dana)',
+            catatan: noteBase,
+            referensi: `DISPUTE-RELEASE-${orderRow.order_id}`,
+          });
+        }
       }
 
       if (barterRow) {
@@ -1096,7 +1150,7 @@ class AdminService {
           code === 'in_progress' ||
           code === 'completion_requested'
         ) {
-          statusEscrow = 'Ditahan Simulasi (Escrow)';
+          statusEscrow = 'Ditahan Escrow';
           heldTotal += nominalNum;
         } else {
           statusEscrow = o.payment_status_label || 'Tercatat';
@@ -1124,7 +1178,7 @@ class AdminService {
     const barterItems = bartersRes.rows.map((b) => ({
       id: shortCode('BTR', b.barter_id),
       raw_id: b.barter_id,
-      jenis: 'Smart Barter Rp 0',
+      jenis: 'Smart Barter',
       judul: b.deskripsi_jasa_penerima,
       pihak: `${b.pengaju_nama} ↔ ${b.penerima_nama}`,
       nominal: 'Rp 0 (Barter)',
@@ -1146,7 +1200,7 @@ class AdminService {
       saldo_dilepas_angka: releasedTotal,
       jumlah_order: orderItems.length,
       jumlah_barter: barterItems.length,
-      badge_status: '100% LIVE · SIMULASI ESCROW & BARTER',
+      badge_status: 'ESCROW & SMART BARTER',
       transaksi,
     };
   }

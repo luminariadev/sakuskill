@@ -84,10 +84,32 @@ class _ProfileSetupPageState extends State<ProfileSetupPage> {
         final remoteBio = (data['deskripsi_profil'] ?? '').toString().trim();
         final remotePhoto =
             (data['foto_profil'] ?? data['foto_url'] ?? '').toString().trim();
+        final remoteLink = (data['tautan_portofolio'] ?? '').toString().trim();
+        final remoteOffered = data['keahlian_ditawarkan'] is List
+            ? (data['keahlian_ditawarkan'] as List)
+                .map((e) => e?.toString().trim() ?? '')
+                .where((e) => e.isNotEmpty)
+                .toList()
+            : const <String>[];
+        final remoteWanted = data['keahlian_dicari'] is List
+            ? (data['keahlian_dicari'] as List)
+                .map((e) => e?.toString().trim() ?? '')
+                .where((e) => e.isNotEmpty)
+                .toList()
+            : const <String>[];
         if (!mounted) return;
         setState(() {
           if (remoteBio.isNotEmpty && _bio.text.isEmpty) {
             _bio.text = remoteBio;
+          }
+          if (remoteLink.isNotEmpty && _linkCtrl.text.isEmpty) {
+            _linkCtrl.text = remoteLink;
+          }
+          if (_offered.isEmpty && remoteOffered.isNotEmpty) {
+            _offered.addAll(remoteOffered);
+          }
+          if (_wanted.isEmpty && remoteWanted.isNotEmpty) {
+            _wanted.addAll(remoteWanted);
           }
           if (!_photoDirty && remotePhoto.isNotEmpty) {
             _photoDataUri = remotePhoto;
@@ -206,7 +228,7 @@ class _ProfileSetupPageState extends State<ProfileSetupPage> {
           const Text('Tambah Tag Keahlian', style: AppTypography.subheading),
           SakuTextField(
             controller: controller,
-            hint: 'mis. Fotografi Produk',
+            hint: 'Masukkan nama keahlian',
             textInputAction: TextInputAction.done,
           ),
           SakuButton(
@@ -303,6 +325,9 @@ class _ProfileSetupPageState extends State<ProfileSetupPage> {
               },
               body: jsonEncode({
                 'deskripsi_profil': bioText,
+                'keahlian_ditawarkan': _offered,
+                'keahlian_dicari': _wanted,
+                'tautan_portofolio': _linkCtrl.text.trim(),
                 if (_photoDirty || (_photoDataUri != null && _photoDataUri!.isNotEmpty))
                   'foto_profil': _photoDataUri ?? '',
               }),
@@ -517,7 +542,7 @@ class _ProfileSetupPageState extends State<ProfileSetupPage> {
             fieldKey: const Key('profile-link'),
             controller: _linkCtrl,
             label: 'Tautan Portofolio (Opsional)',
-            hint: 'https://behance.net/nama-anda',
+            hint: 'https://... (tautan portofolio)',
             keyboardType: TextInputType.url,
             validator: SakuValidators.optional(SakuValidators.httpsUrl()),
           ),

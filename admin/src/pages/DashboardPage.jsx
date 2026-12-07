@@ -9,13 +9,12 @@ import {
   AlertCircle,
   ArrowRight,
   CheckCircle2,
-  Clock,
 } from 'lucide-react';
 
 export function DashboardPage({ data, setActiveTab }) {
   const kpi = data?.kpi || {
     pengguna_terverifikasi: {
-      label: 'Total Mahasiswa Terdaftar',
+      label: 'Total Pengguna Terdaftar',
       value: 0,
       subtext: 'Memuat data real-time...',
       trend: 'neutral',
@@ -49,10 +48,10 @@ export function DashboardPage({ data, setActiveTab }) {
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-extrabold text-[#0F172A] tracking-tight">
-            Dasbor Operasional Kampus
+            Dasbor Operasional SakuSkill
           </h1>
           <p className="text-xs text-[#64748B] mt-1">
-            Ringkasan real-time transaksi mobile, Smart Barter Rp 0, verifikasi akun, dan pelaporan di UIN Sunan Gunung Djati Bandung.
+            Ringkasan transaksi mobile, Smart Barter, verifikasi akun, dan pelaporan di platform SakuSkill.
           </p>
         </div>
         {summary && (
@@ -166,8 +165,7 @@ export function DashboardPage({ data, setActiveTab }) {
             </p>
           </div>
           <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#047857] bg-[#ECFDF5] px-3 py-1 rounded-full border border-[#A7F3D0]">
-            <span className="w-2 h-2 rounded-full bg-[#059669] animate-pulse"></span>
-            Live DB Feed
+            Aktivitas Terkini
           </span>
         </div>
 
@@ -175,13 +173,13 @@ export function DashboardPage({ data, setActiveTab }) {
           <table className="w-full text-left text-xs">
             <thead className="bg-[#F7FAF8] text-[#64748B] font-bold border-b border-[#E6EFEA] uppercase tracking-wider text-[10px]">
               <tr>
-                <th className="py-3.5 px-4">ID</th>
-                <th className="py-3.5 px-3">Waktu</th>
-                <th className="py-3.5 px-3">Kategori</th>
-                <th className="py-3.5 px-3">Pihak Terlibat</th>
-                <th className="py-3.5 px-4">Keterangan</th>
-                <th className="py-3.5 px-3">Status</th>
-                <th className="py-3.5 px-4 text-right">Navigasi</th>
+                <th className="py-2.5 px-2.5">ID</th>
+                <th className="py-2.5 px-2">Waktu</th>
+                <th className="py-2.5 px-2">Kategori</th>
+                <th className="py-2.5 px-2">Pihak</th>
+                <th className="py-2.5 px-2">Keterangan</th>
+                <th className="py-2.5 px-2">Status</th>
+                <th className="py-2.5 px-2.5 text-right">Navigasi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#EEF3F0]">
@@ -193,30 +191,28 @@ export function DashboardPage({ data, setActiveTab }) {
                 </tr>
               ) : (
                 activities.map((row) => (
-                  <tr key={`${row.id}-${row.timestamp}`} className="hover:bg-[#F7FAF8] transition">
-                    <td className="py-3.5 px-4 font-mono font-bold text-[#059669] whitespace-nowrap">
+                  <tr key={`${row.id}-${row.timestamp}`} className="hover:bg-[#F7FAF8]">
+                    <td className="py-2.5 px-2.5 font-mono font-bold text-[#059669] whitespace-nowrap text-[11px]">
                       {row.id}
                     </td>
-                    <td className="py-3.5 px-3 text-[#64748B] whitespace-nowrap">
-                      <span className="inline-flex items-center gap-1.5">
-                        <Clock className="w-3 h-3 text-[#94A3B8]" />
-                        <span>{row.waktu}</span>
-                      </span>
+                    <td className="py-2.5 px-2 text-[#64748B] whitespace-nowrap text-[11px]">
+                      {row.waktu}
                     </td>
-                    <td className="py-3.5 px-3 font-bold text-[#0F172A] whitespace-nowrap">
+                    <td className="py-2.5 px-2 font-bold text-[#0F172A] text-[11px]">
                       {row.tipe}
                     </td>
-                    <td className="py-3.5 px-3 font-semibold text-[#0F172A]">{row.entitas}</td>
-                    <td className="py-3.5 px-4 text-[#475569] max-w-[230px] truncate">{row.keterangan}</td>
-                    <td className="py-3.5 px-3 whitespace-nowrap">
+                    <td className="py-2.5 px-2 font-semibold text-[#0F172A] max-w-[115px] truncate">{row.entitas}</td>
+                    <td className="py-2.5 px-2 text-[#475569] max-w-[135px] truncate">{row.keterangan}</td>
+                    <td className="py-2.5 px-2 whitespace-nowrap">
                       <StatusBadge status={row.status} tone={row.status_tone} />
                     </td>
-                    <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                    <td className="py-2.5 px-2.5 text-right whitespace-nowrap">
                       <button
+                        type="button"
                         onClick={() => setActiveTab(row.target_tab || 'escrow')}
-                        className="px-3 py-1.5 rounded-xl text-[11px] font-bold text-[#0F172A] bg-[#F0F4F2] hover:bg-[#ECFDF5] hover:text-[#047857] border border-[#DCE5E0] transition"
+                        className="px-2 py-1 rounded-xl text-[11px] font-bold text-[#0F172A] bg-[#F0F4F2] hover:bg-[#ECFDF5] hover:text-[#047857] border border-[#DCE5E0]"
                       >
-                        Buka Modul
+                        Buka
                       </button>
                     </td>
                   </tr>

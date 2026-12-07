@@ -26,6 +26,10 @@ class _FakeAuthRepository implements AuthRepository {
     required String email,
     required String password,
     String? bio,
+    String? userCategory,
+    String? nim,
+    String? major,
+    String? campus,
   }) =>
       onRegister();
 
@@ -224,5 +228,20 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Selamat Datang\nKembali'), findsOneWidget);
+  });
+
+  testWidgets('Registrasi: memilih Mahasiswa vs Umum mengatur field NIM dan Jurusan',
+      (tester) async {
+    await pumpAt(tester, AppRoutes.register);
+
+    expect(find.byKey(const Key('register-nim')), findsOneWidget);
+    expect(find.byKey(const Key('register-jurusan')), findsOneWidget);
+
+    await tester.ensureVisible(find.byKey(const Key('register-category-umum')));
+    await tester.tap(find.byKey(const Key('register-category-umum')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('register-nim')), findsNothing);
+    expect(find.byKey(const Key('register-jurusan')), findsNothing);
   });
 }

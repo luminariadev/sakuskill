@@ -9,9 +9,9 @@ import '../../../../core/motion/saku_motion.dart';
 import '../../../../core/navigation/app_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/formatters.dart';
+import '../../../../core/widgets/public_profile_sheet.dart';
 import '../../../../core/widgets/saku_buttons.dart';
 import '../../../../core/widgets/saku_form.dart';
-import '../../../../core/widgets/saku_screen.dart';
 import '../../../../core/widgets/saku_sheets.dart';
 import '../../../../core/widgets/saku_surfaces.dart';
 import '../../../../core/widgets/saku_transaction.dart';
@@ -39,18 +39,12 @@ class _OrderChatPageState extends State<OrderChatPage> {
   bool _sendingMessage = false;
   bool _initialized = false;
   Timer? _pollTimer;
-  final _input = TextEditingController();
 
   EscrowOrderModel? _resolveOrder(BuildContext context) {
     if (_overrideOrder != null) return _overrideOrder;
     if (widget.order != null) return widget.order;
     final args = ModalRoute.of(context)?.settings.arguments;
     return args is EscrowOrderModel ? args : null;
-  }
-
-  @override
-  void initState() {
-    super.initState();
   }
 
   @override
@@ -96,7 +90,6 @@ class _OrderChatPageState extends State<OrderChatPage> {
   @override
   void dispose() {
     _pollTimer?.cancel();
-    _input.dispose();
     super.dispose();
   }
 
@@ -141,16 +134,7 @@ class _OrderChatPageState extends State<OrderChatPage> {
 
   bool _isProviderRole(EscrowOrderModel? order) {
     if (order == null) return false;
-    final myId = _resolveCurrentUserId(order);
-    if (order.penyediaId != null &&
-        order.penyediaId!.isNotEmpty &&
-        myId != null &&
-        myId.isNotEmpty) {
-      return order.penyediaId!.toLowerCase() == myId.toLowerCase();
-    }
-    return (order.peranLawanTransaksi ?? '')
-        .toLowerCase()
-        .contains('pelanggan');
+    return order.isCurrentUserProvider(_resolveCurrentUserId(order));
   }
 
   Future<void> _refreshOrderDetail(String orderId) async {
@@ -190,7 +174,9 @@ class _OrderChatPageState extends State<OrderChatPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Gagal menyetujui pesanan: $e'),
+          content: Text(
+            friendlyErrorMessage(e, fallback: 'Gagal menyetujui pesanan.'),
+          ),
           backgroundColor: Colors.red.shade700,
         ),
       );
@@ -218,17 +204,9 @@ class _OrderChatPageState extends State<OrderChatPage> {
     }
   }
 
-  Future<void> _sendFromBar(EscrowOrderModel? currentOrder) async {
-    final text = _input.text.trim();
-    if (text.isEmpty || _sendingMessage) return;
-    SakuMotion.tick();
-    final ok = await _handleSendMessage(text, currentOrder);
-    if (ok && mounted) _input.clear();
-  }
-
   /// Pilih foto (galeri/kamera) atau dokumen, lalu kirim sebagai lampiran.
-  Future<void> _attach(EscrowOrderModel? currentOrder) async {
-    if (_sendingMessage) return;
+  Future<bool> _attach(EscrowOrderModel? currentOrder, String caption) async {
+    if (_sendingMessage) return false;
     final messenger = ScaffoldMessenger.of(context);
     final choice = await showSakuSheet<String>(
       context,
@@ -258,7 +236,7 @@ class _OrderChatPageState extends State<OrderChatPage> {
         ),
       ),
     );
-    if (choice == null) return;
+    if (choice == null) return false;
 
     ChatAttachment? attachment;
     try {
@@ -267,20 +245,20 @@ class _OrderChatPageState extends State<OrderChatPage> {
           type: FileType.custom,
           allowedExtensions: ChatAttachment.documentExtensions,
         );
-        if (file == null) return;
+        if (file == null) return false;
         final mime = ChatAttachment.mimeFor(file.name);
         if (mime == null) {
           messenger.showSnackBar(const SnackBar(
             content: Text('Jenis file ini belum didukung.'),
           ));
-          return;
+          return false;
         }
         final size = await file.length() ?? 0;
         if (size > ChatAttachment.maxBytes) {
           messenger.showSnackBar(const SnackBar(
             content: Text('File terlalu besar. Maksimal 1,4 MB.'),
           ));
-          return;
+          return false;
         }
         attachment = ChatAttachment.fromBytes(
           name: file.name,
@@ -294,13 +272,13 @@ class _OrderChatPageState extends State<OrderChatPage> {
           maxHeight: 1280,
           imageQuality: 75,
         );
-        if (photo == null) return;
+        if (photo == null) return false;
         final bytes = await photo.readAsBytes();
         if (bytes.length > ChatAttachment.maxBytes) {
           messenger.showSnackBar(const SnackBar(
             content: Text('Foto terlalu besar. Maksimal 1,4 MB.'),
           ));
-          return;
+          return false;
         }
         final mime = ChatAttachment.mimeFor(photo.name) ?? 'image/jpeg';
         attachment = ChatAttachment.fromBytes(
@@ -310,16 +288,15 @@ class _OrderChatPageState extends State<OrderChatPage> {
       messenger.showSnackBar(const SnackBar(
         content: Text('File tidak bisa dibuka. Izinkan akses lalu coba lagi.'),
       ));
-      return;
+      return false;
     }
-    if (!mounted) return;
+    if (!mounted) return false;
     // Teks yang sedang diketik ikut terkirim sebagai keterangan.
-    final ok = await _handleSendMessage(
-      _input.text.trim(),
+    return _handleSendMessage(
+      caption,
       currentOrder,
       attachment: attachment,
     );
-    if (ok && mounted) _input.clear();
   }
 
   Future<bool> _handleSendMessage(
@@ -382,7 +359,9 @@ class _OrderChatPageState extends State<OrderChatPage> {
       if (!mounted) return false;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Gagal mengirim pesan: $e'),
+          content: Text(
+            friendlyErrorMessage(e, fallback: 'Gagal mengirim pesan.'),
+          ),
           backgroundColor: Colors.red.shade700,
         ),
       );
@@ -447,7 +426,9 @@ class _OrderChatPageState extends State<OrderChatPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Gagal mengirim proposal: $e'),
+          content: Text(
+            friendlyErrorMessage(e, fallback: 'Gagal mengirim proposal.'),
+          ),
           backgroundColor: Colors.red.shade700,
         ),
       );
@@ -641,106 +622,125 @@ class _OrderChatPageState extends State<OrderChatPage> {
     const demo = DemoData.order;
     final currentOrder = _resolveOrder(context);
 
-    final providerName = currentOrder?.namaLawanTransaksi ?? demo.provider;
+    final providerName = currentOrder?.opponentDisplayName(
+          _resolveCurrentUserId(currentOrder),
+          demo.provider,
+        ) ??
+        demo.provider;
+    final orderCode = currentOrder?.kodePesanan ?? '#SK-2026-091';
     final serviceTitle = currentOrder?.judulLayanan ?? 'Spanduk 3×1 m';
     final amount = currentOrder?.harga ?? demo.amount;
     final deadlineDays = currentOrder?.detikTersisa != null
         ? (currentOrder!.detikTersisa! / 86400).ceil().clamp(1, 365)
         : demo.deadlineDays;
 
-    return SakuScreen(
-      background: AppColors.canvasLight,
-      showBack: true,
-      // Kolom ketik menempel di bawah & naik di atas keyboard (gaya WhatsApp).
-      bottomBar: ChatComposerBar(
-        controller: _input,
-        sending: _sendingMessage,
-        hint: 'Ketik pesan kesepakatan...',
-        onSend: () => _sendFromBar(currentOrder),
-        onAttach: () => _attach(currentOrder),
-      ),
-      children: [
-        PageHeader(providerName),
-        // Hanya tampil bila server mengirim data aktivitas lawan (≤ 2 menit).
-        if (currentOrder?.isLawanOnline() ?? false)
-          const Text(
-            'Online',
-            key: Key('chat-online'),
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: AppColors.primary,
-            ),
-          ),
-        InfoBox(
-          tone: SakuTone.escrow,
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 10,
+    final isProvider = _isProviderRole(currentOrder);
+    final partnerId = currentOrder == null
+        ? ''
+        : (isProvider
+            ? (currentOrder.pelangganId ?? '')
+            : (currentOrder.penyediaId ?? ''));
+
+    return PinnedChatScaffold(
+      loading: _loadingMessages,
+      sending: _sendingMessage,
+      messages: _messages,
+      emptyNotice: (currentOrder != null && currentOrder.orderId.isNotEmpty)
+          ? 'Belum ada pesan. Mulai diskusi brief, detail pekerjaan, atau tenggat di bawah.'
+          : null,
+      onSendMessage: (text) => _handleSendMessage(text, currentOrder),
+      onAttach: (text) => _attach(currentOrder, text),
+      header: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 6,
+        children: [
+          Row(
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    'DRAFT KESEPAKATAN',
-                    style: TextStyle(
-                      fontSize: 10,
-                      height: 14 / 10,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.escrowText,
-                    ),
-                  ),
-                  if (currentOrder != null)
-                    Text(
-                      currentOrder.statusPesanan.toUpperCase(),
-                      style: const TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.primary,
-                      ),
-                    ),
-                ],
-              ),
-              Text(
-                '$serviceTitle · Harga: ${formatRupiah(amount)}\n'
-                'Tenggat: $deadlineDays Hari',
-                style: const TextStyle(
-                  fontSize: 13,
-                  height: 18 / 13,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textPrimary,
+              Expanded(
+                child: PageHeader(
+                  providerName,
+                  subtitle: '$orderCode · Diskusi Pesanan',
                 ),
               ),
-              _buildAgreementActions(currentOrder),
+              if (partnerId.isNotEmpty)
+                TextButton.icon(
+                  onPressed: () => showPublicProfileSheet(
+                    context,
+                    userId: partnerId,
+                    fallbackName: providerName,
+                  ),
+                  icon: const Icon(Icons.person_outline_rounded, size: 16),
+                  label: const Text('Lihat Profil'),
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.primaryPressed,
+                    backgroundColor: AppColors.primarySurface,
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    shape: const StadiumBorder(),
+                    textStyle: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
             ],
           ),
-        ),
-        if (_loadingMessages && _messages.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 24),
-            child: Center(child: CircularProgressIndicator()),
-          )
-        else ...[
-          if (currentOrder != null &&
-              currentOrder.orderId.isNotEmpty &&
-              _messages.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 12),
-              child: Text(
-                'Belum ada pesan. Mulai diskusi brief, detail pekerjaan, atau tenggat di bawah.',
-                style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+          // Hanya tampil bila server mengirim data aktivitas lawan (≤ 2 menit).
+          if (currentOrder?.isLawanOnline() ?? false)
+            const Text(
+              'Online',
+              key: Key('chat-online'),
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: AppColors.primary,
               ),
             ),
-          ChatThread(
-            initial: _messages,
-            messages: _messages,
-            sending: _sendingMessage,
-            showComposer: false,
-            onSendMessage: (text) => _handleSendMessage(text, currentOrder),
-          ),
         ],
-      ],
+      ),
+      agreementCard: InfoBox(
+        tone: SakuTone.escrow,
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 10,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text(
+                  'DRAFT KESEPAKATAN',
+                  style: TextStyle(
+                    fontSize: 10,
+                    height: 14 / 10,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.escrowText,
+                  ),
+                ),
+                if (currentOrder != null)
+                  Text(
+                    currentOrder.statusPesanan.toUpperCase(),
+                    style: const TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.primary,
+                    ),
+                  ),
+              ],
+            ),
+            Text(
+              '$serviceTitle · Harga: ${formatRupiah(amount)}\n'
+              'Tenggat: $deadlineDays Hari',
+              style: const TextStyle(
+                fontSize: 13,
+                height: 18 / 13,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            _buildAgreementActions(currentOrder),
+          ],
+        ),
+      ),
     );
   }
 }

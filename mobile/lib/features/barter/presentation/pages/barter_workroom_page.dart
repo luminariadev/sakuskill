@@ -105,8 +105,11 @@ class _BarterWorkroomPageState extends State<BarterWorkroomPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-            content: Text('Gagal memproses: $e'),
-            backgroundColor: Colors.red.shade700),
+          content: Text(
+            friendlyErrorMessage(e, fallback: 'Gagal memproses permintaan.'),
+          ),
+          backgroundColor: Colors.red.shade700,
+        ),
       );
     } finally {
       if (mounted) setState(() => _busy = false);

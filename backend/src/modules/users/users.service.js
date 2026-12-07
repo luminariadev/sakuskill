@@ -6,16 +6,33 @@ class UsersService {
     const formatted = {
       user_id: profile.user_id,
       nama: profile.nama,
-      ...(includeEmail ? { email: profile.email, saldo_dompet: profile.saldo_dompet ?? 100000 } : {}),
+      ...(includeEmail
+        ? {
+            email: profile.email,
+            saldo_dompet: profile.saldo_dompet ?? 100000,
+            nim: profile.nim || null,
+          }
+        : {}),
       peran: profile.peran,
       status_verifikasi: profile.status_verifikasi,
       deskripsi_profil: profile.deskripsi_profil,
       foto_profil: profile.foto_profil || null,
       foto_url: profile.foto_profil || null,
+      kategori_pengguna: profile.kategori_pengguna || 'Mahasiswa',
+      jurusan: profile.jurusan || null,
+      asal_kampus: profile.asal_kampus || null,
+      tautan_portofolio: profile.tautan_portofolio || null,
+      keahlian_ditawarkan: Array.isArray(profile.keahlian_ditawarkan)
+        ? profile.keahlian_ditawarkan
+        : [],
+      keahlian_dicari: Array.isArray(profile.keahlian_dicari)
+        ? profile.keahlian_dicari
+        : [],
       rata_rata_rating: profile.rata_rata_rating,
       jumlah_ulasan: profile.jumlah_ulasan,
       keterampilan: profile.keterampilan,
       portofolio: profile.portofolio,
+      layanan_aktif: Array.isArray(profile.layanan_aktif) ? profile.layanan_aktif : [],
       dibuat_pada: profile.dibuat_pada,
       capabilities: {
         can_buy_services: true,
@@ -49,6 +66,9 @@ class UsersService {
         deskripsiProfil: payload.deskripsi_profil,
         fotoProfil: payload.foto_profil,
         skillIds: payload.skill_ids,
+        keahlianDitawarkan: payload.keahlian_ditawarkan,
+        keahlianDicari: payload.keahlian_dicari,
+        tautanPortofolio: payload.tautan_portofolio,
       });
       return await this.getMyProfile(userId);
     } catch (error) {

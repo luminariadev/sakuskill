@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/config/app_config.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimens.dart';
 import '../../../../core/utils/formatters.dart';
@@ -130,7 +129,7 @@ class DistanceLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       // Figma menampilkan km satu desimal, mis. "0.3 km".
-      '${(meters / 1000).toStringAsFixed(1)} km\n${AppConfig.campusLabel}',
+      '${(meters / 1000).toStringAsFixed(1)} km\ndari Anda',
       textAlign: TextAlign.right,
       style: const TextStyle(
         fontSize: 9,

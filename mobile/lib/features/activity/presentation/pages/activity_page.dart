@@ -12,6 +12,7 @@ import '../../../../core/theme/app_dimens.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/initials_avatar.dart';
+import '../../../../core/widgets/public_profile_sheet.dart';
 import '../../../../core/widgets/saku_buttons.dart';
 import '../../../../core/widgets/saku_surfaces.dart';
 import '../../../auth/data/auth_session.dart';
@@ -34,11 +35,6 @@ class _ActivityPageState extends State<ActivityPage> {
   List<EscrowOrderModel> _providerOrders = const [];
   List<BarterAgreementModel> _liveBarters = const [];
   Timer? _pollTimer;
-
-  @override
-  void initState() {
-    super.initState();
-  }
 
   @override
   void didChangeDependencies() {
@@ -103,6 +99,17 @@ class _ActivityPageState extends State<ActivityPage> {
     }
   }
 
+  Future<void> _reloadAfterNavigation() async {
+    if (!mounted) return;
+    await _loadOrders(silent: true);
+    if (!mounted) return;
+    unawaited(
+      AccountFinanceStore.instance.refreshLive(
+        escrowRepository: AppScope.of(context).escrowRepository,
+      ),
+    );
+  }
+
   void _openOrder(EscrowOrderModel order, {required bool asProvider}) {
     final status = order.statusKode.toLowerCase();
     final isPrePayment = status == 'requested' ||
@@ -114,15 +121,28 @@ class _ActivityPageState extends State<ActivityPage> {
 
     if (isPrePayment) {
       if (order.bolehLanjutInProgress) {
-        Navigator.of(context)
-            .pushNamed(AppRoutes.tracking, arguments: order)
-            .then((_) => _loadOrders());
+        if (asProvider) {
+          Navigator.of(context)
+              .push(
+                MaterialPageRoute(
+                  builder: (_) => IncomingOrderPage(
+                    order: order,
+                    isProviderView: true,
+                  ),
+                ),
+              )
+              .then((_) => _reloadAfterNavigation());
+        } else {
+          Navigator.of(context)
+              .pushNamed(AppRoutes.tracking, arguments: order)
+              .then((_) => _reloadAfterNavigation());
+        }
         return;
       }
       if (!asProvider && (status == 'accepted' || status == 'disepakati')) {
         Navigator.of(context)
             .pushNamed(AppRoutes.payment, arguments: order)
-            .then((_) => _loadOrders());
+            .then((_) => _reloadAfterNavigation());
         return;
       }
       Navigator.of(context)
@@ -134,14 +154,18 @@ class _ActivityPageState extends State<ActivityPage> {
               ),
             ),
           )
-          .then((_) => _loadOrders());
+          .then((_) => _reloadAfterNavigation());
+    } else if (status == 'completed' || status == 'selesai') {
+      Navigator.of(context)
+          .pushNamed(AppRoutes.orderDone, arguments: order)
+          .then((_) => _reloadAfterNavigation());
     } else {
       Navigator.of(context)
           .pushNamed(
             asProvider ? AppRoutes.workroom : AppRoutes.tracking,
             arguments: order,
           )
-          .then((_) => _loadOrders());
+          .then((_) => _reloadAfterNavigation());
     }
   }
 
@@ -342,6 +366,12 @@ class _ActivityPageState extends State<ActivityPage> {
           ? 'Menunggu Pembayaran Pelanggan'
           : 'Bayar Sekarang';
     }
+    if (s == 'completed' || s == 'selesai') {
+      if (asProvider || order.sudahDiulas) {
+        return 'Lihat Ringkasan Pesanan';
+      }
+      return 'Lihat Ringkasan & Ulasan';
+    }
     if (s == 'cancelled' || s == 'rejected') {
       return 'Lihat Riwayat Pesanan';
     }
@@ -361,9 +391,9 @@ class _LiveBarterCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final myId = AuthSession.instance.userId;
-    final partnerName = myId == barter.pengajuId
-        ? barter.namaPenerima
-        : barter.namaPengaju;
+    final isPengaju = myId == barter.pengajuId;
+    final partnerName = isPengaju ? barter.namaPenerima : barter.namaPengaju;
+    final partnerId = isPengaju ? barter.penerimaId : barter.pengajuId;
 
     return SakuCard(
       child: Column(
@@ -374,13 +404,30 @@ class _LiveBarterCard extends StatelessWidget {
             'SMART BARTER · ${barter.status.toUpperCase()}',
             tone: SakuTone.barter,
           ),
-          PersonRow(
-            name: partnerName.isEmpty ? 'Mitra Barter' : partnerName,
-            subtitle:
-                '${barter.deskripsiJasaPengaju} ⇄ ${barter.deskripsiJasaPenerima}',
-            leading: InitialsAvatar(
-              name: partnerName.isEmpty ? 'Mitra' : partnerName,
-              size: 40,
+          InkWell(
+            onTap: partnerId.isEmpty
+                ? null
+                : () => showPublicProfileSheet(
+                      context,
+                      userId: partnerId,
+                      fallbackName: partnerName.isEmpty ? 'Mitra Barter' : partnerName,
+                    ),
+            borderRadius: BorderRadius.circular(12),
+            child: PersonRow(
+              name: partnerName.isEmpty ? 'Mitra Barter' : partnerName,
+              subtitle:
+                  '${barter.deskripsiJasaPengaju} ⇄ ${barter.deskripsiJasaPenerima}',
+              leading: InitialsAvatar(
+                name: partnerName.isEmpty ? 'Mitra' : partnerName,
+                size: 40,
+              ),
+              trailing: partnerId.isEmpty
+                  ? null
+                  : const Icon(
+                      Icons.chevron_right_rounded,
+                      size: 18,
+                      color: AppColors.textMuted,
+                    ),
             ),
           ),
           Wrap(
@@ -564,7 +611,26 @@ class _LiveOrderCard extends StatelessWidget {
   final VoidCallback onPrimaryTap;
   final VoidCallback onChatTap;
 
-  /// -1 = belum ada dana ditahan (belum dibayar): semua langkah ○.
+  bool _hasEscrowFunded() {
+    final s = order.statusKode.toLowerCase();
+    if (s == 'in_progress' ||
+        s == 'completion_requested' ||
+        s == 'completed' ||
+        s == 'disputed') {
+      return true;
+    }
+    if ((s == 'accepted' || s == 'disepakati') && order.bolehLanjutInProgress) {
+      return true;
+    }
+    return false;
+  }
+
+  int _preEscrowStep() {
+    final s = order.statusKode.toLowerCase();
+    if (s == 'accepted' || s == 'disepakati') return 1;
+    return 0;
+  }
+
   int _milestoneStep() {
     switch (order.statusKode.toLowerCase()) {
       case 'in_progress':
@@ -572,10 +638,10 @@ class _LiveOrderCard extends StatelessWidget {
       case 'completion_requested':
         return 2;
       case 'completed':
-        return 3;
+      case 'selesai':
+        return 4;
       default:
-        // Sudah dibayar tapi belum mulai: ✓ Dana Ditahan, ● Dikerjakan.
-        return order.bolehLanjutInProgress ? 1 : -1;
+        return 0;
     }
   }
 
@@ -626,7 +692,8 @@ class _LiveOrderCard extends StatelessWidget {
     final s = order.statusKode.toLowerCase();
     final isTerminated = s == 'cancelled' || s == 'rejected';
     final notice = _deadlineNotice();
-    final name = order.namaLawanTransaksi ?? 'Pengguna SakuSkill';
+    final name = order.opponentDisplayName(null, 'Pengguna SakuSkill');
+    final partnerId = asProvider ? (order.pelangganId ?? '') : (order.penyediaId ?? '');
 
     return SakuCard(
       child: Column(
@@ -646,12 +713,35 @@ class _LiveOrderCard extends StatelessWidget {
               color: AppColors.textPrimary,
             ),
           ),
-          PersonRow(
-            name: name,
-            subtitle: order.judulLayanan,
-            leading: InitialsAvatar(name: name, size: 40),
+          InkWell(
+            onTap: partnerId.isEmpty
+                ? null
+                : () => showPublicProfileSheet(
+                      context,
+                      userId: partnerId,
+                      fallbackName: name,
+                    ),
+            borderRadius: BorderRadius.circular(12),
+            child: PersonRow(
+              name: name,
+              subtitle: order.judulLayanan,
+              leading: InitialsAvatar(name: name, size: 40),
+              trailing: partnerId.isEmpty
+                  ? null
+                  : const Icon(
+                      Icons.chevron_right_rounded,
+                      size: 18,
+                      color: AppColors.textMuted,
+                    ),
+            ),
           ),
-          if (!isTerminated) MilestoneSteps(current: _milestoneStep()),
+          if (!isTerminated)
+            _hasEscrowFunded()
+                ? MilestoneSteps(current: _milestoneStep())
+                : MilestoneSteps(
+                    current: _preEscrowStep(),
+                    steps: const ['Negosiasi', 'Bayar', 'Dikerjakan', 'Selesai'],
+                  ),
           if (notice != null)
             StatusStrip(
               notice,
@@ -723,9 +813,11 @@ class WalletSummaryCard extends StatelessWidget {
                   color: AppColors.primary.withValues(alpha: 0.2),
                   borderRadius: AppRadius.pillBr,
                 ),
-                child: const Text(
-                  'TERVERIFIKASI',
-                  style: TextStyle(
+                child: Text(
+                  AuthSession.instance.verificationStatus == 'Terverifikasi'
+                      ? 'TERVERIFIKASI'
+                      : 'DOMPET AKTIF',
+                  style: const TextStyle(
                     fontSize: 9,
                     letterSpacing: 0.6,
                     fontWeight: FontWeight.w700,

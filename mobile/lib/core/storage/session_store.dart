@@ -16,6 +16,10 @@ class SessionUser {
     required this.email,
     this.verification = VerificationStatus.unverified,
     this.photoUrl,
+    this.userCategory = 'Mahasiswa',
+    this.nim,
+    this.major,
+    this.campus,
   });
 
   factory SessionUser.fromJson(Map<String, dynamic> json) => SessionUser(
@@ -25,6 +29,11 @@ class SessionUser {
         verification: VerificationStatus.tryParse(json['status_verifikasi']) ??
             VerificationStatus.unverified,
         photoUrl: json['foto_url'] as String?,
+        userCategory:
+            (json['kategori_pengguna'] ?? 'Mahasiswa').toString(),
+        nim: json['nim']?.toString(),
+        major: json['jurusan']?.toString(),
+        campus: json['asal_kampus']?.toString(),
       );
 
   final String id;
@@ -32,6 +41,10 @@ class SessionUser {
   final String email;
   final VerificationStatus verification;
   final String? photoUrl;
+  final String userCategory;
+  final String? nim;
+  final String? major;
+  final String? campus;
 
   /// Nama depan untuk sapaan, mis. "Salma".
   String get firstName => name.trim().split(RegExp(r'\s+')).first;
@@ -41,6 +54,10 @@ class SessionUser {
         'nama': name,
         'email': email,
         'status_verifikasi': verification.toJson(),
+        'kategori_pengguna': userCategory,
+        if (nim != null && nim!.isNotEmpty) 'nim': nim,
+        if (major != null && major!.isNotEmpty) 'jurusan': major,
+        if (campus != null && campus!.isNotEmpty) 'asal_kampus': campus,
         if (photoUrl != null) 'foto_url': photoUrl,
       };
 
@@ -51,10 +68,24 @@ class SessionUser {
       other.name == name &&
       other.email == email &&
       other.verification == verification &&
-      other.photoUrl == photoUrl;
+      other.photoUrl == photoUrl &&
+      other.userCategory == userCategory &&
+      other.nim == nim &&
+      other.major == major &&
+      other.campus == campus;
 
   @override
-  int get hashCode => Object.hash(id, name, email, verification, photoUrl);
+  int get hashCode => Object.hash(
+        id,
+        name,
+        email,
+        verification,
+        photoUrl,
+        userCategory,
+        nim,
+        major,
+        campus,
+      );
 }
 
 /// Sesi login: token Bearer + pengguna aktif.

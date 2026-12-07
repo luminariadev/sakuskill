@@ -151,6 +151,26 @@ class PaymentsRepository {
     return this.findByOrderId(orderId);
   }
 
+  /**
+   * Memulai ulang jendela tenggat pengerjaan sejak pembayaran escrow berhasil
+   * agar durasi kerja yang disepakati (mis. 1 hari penuh) tidak tergerus selama menunggu pembayaran.
+   */
+  async resetDeadlineOnPaymentSuccess(orderId, queryable = db) {
+    await queryable.query(
+      `UPDATE orders
+       SET tenggat_pekerjaan = GREATEST(
+             tenggat_pekerjaan,
+             NOW() + (tenggat_pekerjaan - dibuat_pada)
+           ),
+           diubah_pada = NOW()
+       WHERE order_id = $1
+         AND status_kode = 'accepted'
+         AND tenggat_pekerjaan > dibuat_pada
+         AND tenggat_pekerjaan > NOW() - INTERVAL '14 days'`,
+      [orderId]
+    );
+  }
+
   async updateSimulationStatus(orderId, { statusKode, statusPembayaran, catatanSimulasi }) {
     const sql = `
       UPDATE payments
@@ -162,6 +182,9 @@ class PaymentsRepository {
       WHERE order_id = $4;
     `;
     await db.query(sql, [statusKode, statusPembayaran, catatanSimulasi || null, orderId]);
+    if (statusKode === 'success') {
+      await this.resetDeadlineOnPaymentSuccess(orderId);
+    }
     return this.findByOrderId(orderId);
   }
 
@@ -248,6 +271,8 @@ class PaymentsRepository {
           `DEBIT-${order.order_id}`,
         ]
       );
+
+      await this.resetDeadlineOnPaymentSuccess(order.order_id, client);
 
       await client.query('COMMIT');
       const payment = await this.findByOrderId(order.order_id);

@@ -67,7 +67,7 @@ export function DisputePage({ disputes = [], onResolveDispute }) {
             Tidak Ada Sengketa Aktif Saat Ini
           </h2>
           <p className="text-xs text-[#64748B] max-w-md mx-auto leading-relaxed">
-            Seluruh transaksi berbayar maupun Smart Barter Rp 0 dari pengguna mobile saat ini berjalan normal tanpa sengketa terbuka.
+            Seluruh transaksi berbayar maupun Smart Barter dari pengguna mobile saat ini berjalan normal tanpa sengketa terbuka.
           </p>
           {verdictSuccess && (
             <div className="mt-4 max-w-lg mx-auto p-4 rounded-2xl bg-[#ECFDF5] border border-[#A7F3D0] text-xs text-[#065F46] font-semibold">

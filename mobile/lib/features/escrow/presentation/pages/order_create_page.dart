@@ -149,7 +149,12 @@ class _OrderCreatePageState extends State<OrderCreatePage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Terjadi kesalahan tak terduga: $e'),
+          content: Text(
+            friendlyErrorMessage(
+              e,
+              fallback: 'Terjadi kesalahan saat membuat pesanan.',
+            ),
+          ),
           backgroundColor: Colors.red.shade700,
         ),
       );
@@ -216,7 +221,7 @@ class _OrderCreatePageState extends State<OrderCreatePage> {
             fieldKey: const Key('order-title'),
             controller: _title,
             label: 'Judul Kebutuhan',
-            hint: 'Contoh: Install Ulang Windows 11 + Office di Cibiru',
+            hint: 'Tuliskan judul kebutuhan Anda',
             errorText: _validateTitle(),
             onChanged: (_) => setState(() {}),
           ),

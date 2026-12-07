@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/config/app_config.dart';
 import '../../../../core/di/app_dependencies.dart';
-import '../../../../core/domain/status.dart';
 import '../../../../core/motion/saku_motion.dart';
 import '../../../../core/navigation/app_router.dart';
 import '../../../../core/state/account_finance_store.dart';
@@ -96,14 +96,12 @@ class _ProfilePageState extends State<ProfilePage> {
     final session = AuthSession.instance;
     final userName = session.userName ?? 'Pengguna SakuSkill';
     final userEmail = session.userEmail ?? '';
-    // Semua akun berperan ganda (cari & tawarkan jasa) sejak pilihan peran
-    // dihapus dari registrasi; label peran lama dari server tidak dipakai.
-    const userRole = 'Cari & Tawarkan Jasa';
-    // Status verifikasi KTM dari sesi login (bukan teks tetap).
-    final verification =
-        AppScope.of(context).session.session.value?.user.verification ??
-            VerificationStatus.unverified;
-    final verified = verification == VerificationStatus.verified;
+    final isUmum = session.userCategory == 'Umum';
+    final roleBadgeLabel = isUmum
+        ? 'Pengguna Umum · Dual-Mode'
+        : (session.major != null && session.major!.isNotEmpty
+            ? 'Mahasiswa · ${session.major}'
+            : 'Mahasiswa · Dual-Mode');
 
     return Scaffold(
       backgroundColor: AppColors.canvasLight,
@@ -204,7 +202,7 @@ class _ProfilePageState extends State<ProfilePage> {
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Text(
-                              userRole,
+                              roleBadgeLabel,
                               style: const TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w600,
@@ -217,39 +215,66 @@ class _ProfilePageState extends State<ProfilePage> {
                     ),
                   ],
                 ),
-                // SakuSkill untuk umum, bukan hanya mahasiswa: tampilkan
-                // status verifikasi akun yang netral, hanya bila sudah
-                // diputuskan admin (terverifikasi/ditolak).
-                if (verification != VerificationStatus.unverified) ...[
-                  const SizedBox(height: 14),
-                  const Divider(height: 1),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Icon(
-                        verified
-                            ? Icons.verified_user_rounded
-                            : Icons.error_outline_rounded,
-                        size: 16,
-                        color: verified ? AppColors.primary : AppColors.danger,
-                      ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          key: const Key('profile-verification'),
-                          verified
-                              ? 'Akun terverifikasi'
-                              : 'Verifikasi akun ditolak · Hubungi Pusat Bantuan',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                            color: verified ? AppColors.primary : AppColors.danger,
+                const SizedBox(height: 14),
+                const Divider(height: 1),
+                const SizedBox(height: 12),
+                ValueListenableBuilder<String?>(
+                  valueListenable: AuthSession.instance.verificationNotifier,
+                  builder: (_, status, __) {
+                    final fallback = AppConfig.useMockData
+                        ? 'Terverifikasi'
+                        : 'Belum Terverifikasi';
+                    final s = (status ?? fallback).trim();
+                    final isVerified = s == 'Terverifikasi';
+                    final isRejected = s == 'Ditolak';
+                    final color = isVerified
+                        ? AppColors.primary
+                        : (isRejected ? AppColors.danger : Colors.amber.shade800);
+                    final icon = isVerified
+                        ? Icons.verified_user_rounded
+                        : (isRejected
+                            ? Icons.gpp_bad_rounded
+                            : Icons.hourglass_top_rounded);
+                    final academicSuffix = [
+                      if (!isUmum &&
+                          session.nim != null &&
+                          session.nim!.isNotEmpty)
+                        'NIM ${session.nim}',
+                      if (!isUmum &&
+                          session.campus != null &&
+                          session.campus!.isNotEmpty)
+                        session.campus!,
+                    ].join(' · ');
+                    final baseText = isVerified
+                        ? (isUmum
+                            ? 'Akun Pengguna Umum Terverifikasi'
+                            : 'Akun Mahasiswa Terverifikasi')
+                        : (isRejected
+                            ? 'Verifikasi Akun Ditolak · Periksa data profil Anda'
+                            : (isUmum
+                                ? 'Akun Umum · Menunggu Verifikasi Admin'
+                                : 'Menunggu Verifikasi Akun Mahasiswa'));
+                    final text = academicSuffix.isNotEmpty
+                        ? '$baseText · $academicSuffix'
+                        : baseText;
+                    return Row(
+                      children: [
+                        Icon(icon, size: 16, color: color),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            text,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                              color: color,
+                            ),
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                ],
+                      ],
+                    );
+                  },
+                ),
               ],
             ),
           ),
@@ -273,7 +298,7 @@ class _ProfilePageState extends State<ProfilePage> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           const Text(
-                            'Saldo',
+                            'Saldo Dompet',
                             style: TextStyle(
                               fontSize: 12,
                               color: AppColors.textSecondary,

@@ -56,9 +56,8 @@ void main() {
     expect(find.text('Profil & Akun'), findsOneWidget);
     expect(find.text('Salma Nur Oktavia'), findsOneWidget);
     expect(find.text('salma@gmail.com'), findsOneWidget);
-    expect(find.text('Akun terverifikasi'), findsOneWidget);
-    expect(find.textContaining('KTM'), findsNothing);
-    expect(find.text('Saldo'), findsOneWidget);
+    expect(find.text('Akun Mahasiswa Terverifikasi'), findsOneWidget);
+    expect(find.text('Saldo Dompet'), findsOneWidget);
     expect(find.text('Lengkapi & Edit Profil'), findsOneWidget);
     expect(find.text('Kelola Jasa Saya'), findsOneWidget);
     expect(find.text('Riwayat Smart Barter'), findsOneWidget);

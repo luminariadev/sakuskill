@@ -43,11 +43,6 @@ class _InboxPageState extends State<InboxPage> {
   Timer? _pollTimer;
 
   @override
-  void initState() {
-    super.initState();
-  }
-
-  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_initialized) return;
@@ -181,11 +176,8 @@ class _InboxPageState extends State<InboxPage> {
 
     for (final orders in grouped.values) {
       final latest = orders.first;
-      final opponentName = (latest.namaLawanTransaksi != null &&
-              latest.namaLawanTransaksi!.trim().isNotEmpty)
-          ? latest.namaLawanTransaksi!.trim()
-          : 'Pengguna SakuSkill';
-      final roleLabel = latest.peranLawanTransaksi ?? 'Pesanan Jasa';
+      final opponentName = latest.opponentDisplayName(null, 'Pengguna SakuSkill');
+      final roleLabel = latest.opponentRoleLabel();
 
       var totalMessages = 0;
       for (final o in orders) {

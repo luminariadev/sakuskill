@@ -24,7 +24,7 @@ export function KtmModal({ isOpen, onClose, user, onVerify }) {
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="Peninjauan Identitas & Verifikasi Mahasiswa"
+      title="Peninjauan Identitas & Verifikasi Pengguna"
       maxWidth="max-w-2xl"
     >
       <div className="space-y-5">
@@ -40,17 +40,25 @@ export function KtmModal({ isOpen, onClose, user, onVerify }) {
               <p className="font-extrabold text-[#0F172A] text-sm truncate">{user.nama}</p>
             </div>
             <div>
-              <span className="text-[#64748B] font-medium">Email Kampus / Aktif</span>
+              <span className="text-[#64748B] font-medium">Email Terdaftar</span>
               <p className="font-mono font-semibold text-[#059669] truncate">{user.email}</p>
             </div>
             <div>
-              <span className="text-[#64748B] font-medium">Peran Akun</span>
-              <p className="font-semibold text-[#0F172A]">{user.peran || 'Penyedia Jasa'}</p>
+              <span className="text-[#64748B] font-medium">Kategori &amp; Identitas</span>
+              <p className="font-semibold text-[#0F172A]">
+                {user.kategori_pengguna || 'Mahasiswa'}
+                {user.nim ? ` · NIM ${user.nim}` : ''}
+                {user.jurusan ? ` (${user.jurusan})` : ''}
+              </p>
             </div>
             <div>
-              <span className="text-[#64748B] font-medium">Kampus</span>
+              <span className="text-[#64748B] font-medium">Asal Kampus / Afiliasi</span>
               <p className="font-semibold text-[#0F172A]">
-                {user.kampus || 'UIN Sunan Gunung Djati Bandung (Kampus Cibiru)'}
+                {user.asal_kampus ||
+                  user.kampus ||
+                  ((user.kategori_pengguna || 'Mahasiswa') === 'Umum'
+                    ? 'Pengguna Umum (Non-Mahasiswa)'
+                    : 'Belum diisi')}
               </p>
             </div>
           </div>
@@ -87,7 +95,7 @@ export function KtmModal({ isOpen, onClose, user, onVerify }) {
           <textarea
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            placeholder="Misal: Identitas mahasiswa UIN Sunan Gunung Djati Bandung telah diverifikasi."
+            placeholder="Misal: Identitas & profil akun pengguna telah ditinjau dan valid."
             className="w-full px-3.5 py-2.5 rounded-2xl bg-white border border-[#DCE5E0] text-xs text-[#0F172A] placeholder-[#94A3B8] focus:outline-none focus:border-[#059669] transition resize-none h-20"
           />
         </div>

@@ -175,7 +175,7 @@ class HomeFilterChips extends StatelessWidget {
       ),
       FilterChipPill(
         key: const Key('filter-radius'),
-        label: '< ${radiusLabel(filter.radiusMeters)} ${AppConfig.campusLabel}',
+        label: '< ${radiusLabel(filter.radiusMeters)} · Sekitar',
         onTap: () => showRadiusSheet(context, controller),
       ),
     ];
