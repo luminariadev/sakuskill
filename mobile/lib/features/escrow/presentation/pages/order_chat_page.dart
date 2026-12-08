@@ -339,8 +339,24 @@ class _OrderChatPageState extends State<OrderChatPage> {
 
       if (!mounted) return;
 
-      // Sesuai kontrak API v1.3: Pembayaran hanya bisa dilakukan jika status = accepted
+      // Sesuai kontrak API v1.3: Pembayaran hanya bisa dilakukan jika status = accepted & belum lunas
+      if (!latestRes.isFallback &&
+          (latestOrder.paymentStatusKode?.toLowerCase() == 'success' ||
+              latestOrder.bolehLanjutInProgress)) {
+        setState(() => _overrideOrder = latestOrder);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: const Text(
+              'Pembayaran untuk pesanan ini sudah lunas dan dana aman di Escrow.',
+            ),
+            backgroundColor: Colors.green.shade700,
+          ),
+        );
+        return;
+      }
+
       if (!latestRes.isFallback && latestOrder.statusKode != 'accepted') {
+        setState(() => _overrideOrder = latestOrder);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
@@ -353,14 +369,17 @@ class _OrderChatPageState extends State<OrderChatPage> {
         return;
       }
 
-      Navigator.of(context).pushNamed(
+      await Navigator.of(context).pushNamed(
         AppRoutes.payment,
         arguments: latestOrder,
       );
+      if (mounted) {
+        await _refreshOrderDetail(currentOrder.orderId);
+      }
       return;
     }
 
-    Navigator.of(context).pushNamed(
+    await Navigator.of(context).pushNamed(
       AppRoutes.payment,
       arguments: currentOrder,
     );
@@ -421,6 +440,38 @@ class _OrderChatPageState extends State<OrderChatPage> {
     }
 
     if (status == 'accepted' || status == 'disepakati') {
+      final isPaid = currentOrder.bolehLanjutInProgress ||
+          currentOrder.paymentStatusKode?.toLowerCase() == 'success';
+      if (isPaid) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 8,
+          children: [
+            InfoBox(
+              key: const Key('chat-payment-paid-banner'),
+              text: isProvider
+                  ? '✓ Pelanggan sudah membayar (${formatRupiah(currentOrder.harga)}). Dana aman di Escrow dan siap Anda kerjakan.'
+                  : '✓ Pembayaran lunas (${formatRupiah(currentOrder.harga)}). Dana aman di Escrow, menunggu penyedia memulai pengerjaan.',
+              tone: SakuTone.success,
+              fontWeight: FontWeight.w600,
+            ),
+            SakuButton(
+              key: const Key('chat-track-paid'),
+              label: isProvider
+                  ? 'Mulai Kerjakan & Pantau Pesanan'
+                  : 'Pantau Status Pesanan',
+              onPressed: () async {
+                await Navigator.of(context).pushNamed(
+                  AppRoutes.tracking,
+                  arguments: currentOrder,
+                );
+                if (mounted) await _refreshOrderDetail(currentOrder.orderId);
+              },
+            ),
+          ],
+        );
+      }
+
       if (isProvider) {
         return const InfoBox(
           text:
@@ -468,10 +519,13 @@ class _OrderChatPageState extends State<OrderChatPage> {
           ),
           SakuButton(
             label: isProvider ? 'Lihat Ringkasan Pesanan' : 'Lihat Ringkasan & Ulasan',
-            onPressed: () => Navigator.of(context).pushNamed(
-              AppRoutes.orderDone,
-              arguments: currentOrder,
-            ),
+            onPressed: () async {
+              await Navigator.of(context).pushNamed(
+                AppRoutes.orderDone,
+                arguments: currentOrder,
+              );
+              if (mounted) await _refreshOrderDetail(currentOrder.orderId);
+            },
           ),
         ],
       );
@@ -501,8 +555,10 @@ class _OrderChatPageState extends State<OrderChatPage> {
 
     return SakuButton(
       label: label,
-      onPressed: () => Navigator.of(context)
-          .pushNamed(targetRoute, arguments: currentOrder),
+      onPressed: () async {
+        await Navigator.of(context).pushNamed(targetRoute, arguments: currentOrder);
+        if (mounted) await _refreshOrderDetail(currentOrder.orderId);
+      },
     );
   }
 
@@ -520,7 +576,9 @@ class _OrderChatPageState extends State<OrderChatPage> {
     final serviceTitle = currentOrder?.judulLayanan ?? 'Spanduk 3×1 m';
     final amount = currentOrder?.harga ?? demo.amount;
     final deadlineDays = currentOrder?.detikTersisa != null
-        ? (currentOrder!.detikTersisa! / 86400).ceil().clamp(1, 365)
+        ? (((currentOrder!.detikTersisa! - 1800).clamp(0, 31536000)) / 86400)
+            .ceil()
+            .clamp(1, 365)
         : demo.deadlineDays;
 
     final isProvider = _isProviderRole(currentOrder);
@@ -671,7 +729,9 @@ class _ProposalSheetState extends State<_ProposalSheet> {
     );
     _priceCtrl = TextEditingController(text: widget.order.harga.toString());
     final initialDays = widget.order.detikTersisa != null
-        ? (widget.order.detikTersisa! / 86400).ceil().clamp(1, 365)
+        ? (((widget.order.detikTersisa! - 1800).clamp(0, 31536000)) / 86400)
+            .ceil()
+            .clamp(1, 365)
         : 3;
     _daysCtrl = TextEditingController(text: initialDays.toString());
   }

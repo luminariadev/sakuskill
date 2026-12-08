@@ -32,6 +32,7 @@ class ServiceListing {
     required this.skillName,
     required this.category,
     this.providerId = '',
+    this.providerAvatarUrl,
     this.price,
     this.providerMajor,
     this.location,
@@ -53,6 +54,7 @@ class ServiceListing {
   final OfferType offerType;
   final String providerName;
   final String providerId;
+  final String? providerAvatarUrl;
   final String skillName;
   final String category;
 
@@ -100,6 +102,7 @@ class ServiceListing {
         offerType: offerType,
         providerName: providerName,
         providerId: providerId,
+        providerAvatarUrl: providerAvatarUrl,
         skillName: skillName,
         category: category,
         price: price,

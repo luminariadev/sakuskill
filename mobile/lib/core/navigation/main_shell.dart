@@ -65,7 +65,18 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _discovery ??= AppScope.of(context).createDiscoveryController()..init();
+    if (_discovery == null) {
+      final deps = AppScope.of(context);
+      _discovery = deps.createDiscoveryController()..init();
+      if (!AppConfig.useMockData) {
+        unawaited(
+          Future<void>.delayed(const Duration(milliseconds: 350), () async {
+            if (!mounted) return;
+            await InboxPage.preload(deps);
+          }),
+        );
+      }
+    }
   }
 
   @override

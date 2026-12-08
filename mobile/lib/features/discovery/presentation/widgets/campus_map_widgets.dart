@@ -34,11 +34,8 @@ Future<void> openDirectOrderChat(
 
   EscrowOrderModel? targetOrder;
   try {
-    final both = await Future.wait([
-      repo.fetchMyOrders(peran: 'pelanggan'),
-      repo.fetchMyOrders(peran: 'penyedia'),
-    ]);
-    final allOrders = [...both[0].data, ...both[1].data];
+    final allRes = await repo.fetchMyOrders(peran: '');
+    final allOrders = allRes.data;
     const terminalStatuses = {'completed', 'rejected', 'cancelled'};
 
     for (final o in allOrders) {
@@ -247,21 +244,22 @@ class TalentPreviewCard extends StatelessWidget {
 
     return SakuGlassContainer(
       radius: 20,
-      blur: 18,
-      tint: AppColors.glassFill,
+      blur: 0,
+      tint: Colors.white.withValues(alpha: 0.96),
       borderColor: AppColors.glassBorder,
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(14),
       boxShadow: AppShadows.clayElevated,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 10,
+        spacing: 8,
         children: [
           Row(
             children: [
               InitialsAvatar(
                 name: listing.providerName,
-                size: 42,
+                photoUrl: listing.providerAvatarUrl,
+                size: 40,
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -363,8 +361,8 @@ class MapCircleButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return SakuGlassContainer(
       radius: 999,
-      blur: 14,
-      tint: AppColors.glassFill,
+      blur: 0,
+      tint: Colors.white.withValues(alpha: 0.94),
       borderColor: AppColors.glassBorder,
       boxShadow: AppShadows.card,
       child: IconButton(

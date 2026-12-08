@@ -1,6 +1,14 @@
 ﻿const db = require('../../config/database');
 
 class UsersRepository {
+  async findAvatarById(userId) {
+    const { rows } = await db.query(
+      'SELECT foto_profil FROM users WHERE user_id = $1 LIMIT 1',
+      [userId]
+    );
+    return rows[0]?.foto_profil || null;
+  }
+
   async findFullProfileById(userId) {
     const userSql = `
       SELECT

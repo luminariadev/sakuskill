@@ -36,6 +36,7 @@ class DiscoveryRemoteDataSource {
       'lat': filter.origin.latitude.toString(),
       'lng': filter.origin.longitude.toString(),
       'radius_m': filter.radiusMeters.toString(),
+      'limit': '100',
     });
 
     final token = tokenProvider?.call();

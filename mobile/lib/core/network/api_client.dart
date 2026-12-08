@@ -106,6 +106,9 @@ class ApiClient {
 
   Uri get baseUri => _baseUri;
 
+  /// Klien HTTP persisten untuk berbagi koneksi keep-alive antar-fitur.
+  http.Client get httpClient => _client;
+
   static Uri _validatedBase(String raw, bool release) {
     final uri = Uri.parse(
       raw.endsWith('/') ? raw.substring(0, raw.length - 1) : raw,

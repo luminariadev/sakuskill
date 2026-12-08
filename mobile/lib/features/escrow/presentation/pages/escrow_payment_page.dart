@@ -36,6 +36,7 @@ class _EscrowPaymentPageState extends State<EscrowPaymentPage> {
   bool _processing = false;
   bool _walletSynced = false;
   bool _showDemoSim = false;
+  EscrowOrderModel? _overrideOrder;
   EscrowPaymentModel? _pendingMidtrans;
 
   @override
@@ -43,18 +44,29 @@ class _EscrowPaymentPageState extends State<EscrowPaymentPage> {
     super.didChangeDependencies();
     if (!_walletSynced && !AppConfig.useMockData) {
       _walletSynced = true;
+      final order = _resolveOrder(context);
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        unawaited(
-          AccountFinanceStore.instance.refreshLive(
-            escrowRepository: AppScope.of(context).escrowRepository,
-          ),
-        );
+        final repo = AppScope.of(context).escrowRepository;
+        unawaited(AccountFinanceStore.instance.refreshLive(escrowRepository: repo));
+        if (order != null && order.orderId.isNotEmpty) {
+          unawaited(_syncLatestOrder(order.orderId));
+        }
       });
     }
   }
 
+  Future<void> _syncLatestOrder(String orderId) async {
+    try {
+      final res =
+          await AppScope.of(context).escrowRepository.fetchOrderDetail(orderId);
+      if (!mounted || res.isFallback) return;
+      setState(() => _overrideOrder = res.data);
+    } catch (_) {}
+  }
+
   EscrowOrderModel? _resolveOrder(BuildContext context) {
+    if (_overrideOrder != null) return _overrideOrder;
     if (widget.order != null) return widget.order;
     final args = ModalRoute.of(context)?.settings.arguments;
     return args is EscrowOrderModel ? args : null;
@@ -121,6 +133,9 @@ class _EscrowPaymentPageState extends State<EscrowPaymentPage> {
       );
     } on EscrowException catch (e) {
       if (!mounted) return;
+      if (e.code == 'PAYMENT_ALREADY_SUCCESS') {
+        unawaited(_syncLatestOrder(currentOrder.orderId));
+      }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(e.message),
@@ -165,6 +180,9 @@ class _EscrowPaymentPageState extends State<EscrowPaymentPage> {
       }
     } on EscrowException catch (e) {
       if (!mounted) return;
+      if (e.code == 'PAYMENT_ALREADY_SUCCESS') {
+        unawaited(_syncLatestOrder(currentOrder.orderId));
+      }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(e.message),
@@ -411,6 +429,42 @@ class _EscrowPaymentPageState extends State<EscrowPaymentPage> {
             key: const Key('payment-provider-back'),
             label: 'Kembali ke Detail Pesanan',
             onPressed: () => Navigator.of(context).pop(),
+          ),
+        ],
+      );
+    }
+
+    final bool isAlreadyPaid = !AppConfig.useMockData &&
+        currentOrder != null &&
+        (currentOrder.bolehLanjutInProgress ||
+            currentOrder.paymentStatusKode?.toLowerCase() == 'success');
+
+    if (isAlreadyPaid) {
+      return SakuScreen(
+        background: AppColors.canvasLight,
+        showBack: true,
+        children: [
+          const PageHeader('Pembayaran\nRekening Bersama'),
+          Text(
+            orderCode,
+            style: AppTypography.mono.copyWith(
+              fontSize: 11,
+              color: AppColors.textSecondary,
+            ),
+          ),
+          InfoBox(
+            key: const Key('payment-already-paid'),
+            text:
+                '✓ Pembayaran ($amount) untuk pesanan ini sudah lunas dan diamankan di Rekening Bersama Escrow.',
+            tone: SakuTone.success,
+            fontWeight: FontWeight.w600,
+          ),
+          SakuButton(
+            label: 'Lihat Status Pesanan',
+            onPressed: () => Navigator.of(context).pushReplacementNamed(
+              AppRoutes.tracking,
+              arguments: currentOrder,
+            ),
           ),
         ],
       );

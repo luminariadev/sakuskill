@@ -15,7 +15,12 @@ class DiscoveryResult {
 /// Kontrak repository Discovery (lapisan domain).
 /// Implementasi ada di `data/repositories/discovery_repository_impl.dart`.
 abstract interface class DiscoveryRepository {
-  Future<DiscoveryResult> searchNearby(DiscoveryFilter filter);
+  List<ServiceListing> get cachedListings;
+
+  Future<DiscoveryResult> searchNearby(
+    DiscoveryFilter filter, {
+    bool forceRefresh = false,
+  });
 
   Future<List<ServiceCategory>> getCategories();
 }

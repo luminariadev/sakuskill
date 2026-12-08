@@ -54,6 +54,7 @@ class AppDependencies {
       authRepository: authRepo,
       discoveryRepository: DiscoveryRepositoryImpl(
         remote: DiscoveryRemoteDataSource(
+          client: api.httpClient,
           tokenProvider: () => AuthSession.instance.accessToken,
         ),
         local: const DiscoveryLocalDataSource(),
@@ -61,6 +62,7 @@ class AppDependencies {
       ),
       escrowRepository: EscrowRepositoryImpl(
         remote: EscrowRemoteDataSource(
+          client: api.httpClient,
           tokenProvider: () async => AuthSession.instance.accessToken,
           onUnauthorized: AuthSession.instance.notifyUnauthorized,
         ),
@@ -68,6 +70,7 @@ class AppDependencies {
         forceLocal: AppConfig.useMockData,
       ),
       barterDataSource: BarterRemoteDataSource(
+        client: api.httpClient,
         tokenProvider: () async => AuthSession.instance.accessToken,
         onUnauthorized: AuthSession.instance.notifyUnauthorized,
       ),

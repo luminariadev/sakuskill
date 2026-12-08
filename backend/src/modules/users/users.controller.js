@@ -41,6 +41,29 @@ class UsersController {
     }
   }
 
+  async getAvatar(req, res, next) {
+    try {
+      const raw = await usersService.getUserAvatar(req.validated.params.id);
+      if (!raw || typeof raw !== 'string') {
+        return res.status(404).end();
+      }
+      const trimmed = raw.trim();
+      if (trimmed.startsWith('https://') || trimmed.startsWith('http://')) {
+        return res.redirect(302, trimmed);
+      }
+      const match = /^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/.exec(trimmed);
+      if (!match) {
+        return res.status(404).end();
+      }
+      const buffer = Buffer.from(match[2], 'base64');
+      res.set('Content-Type', match[1]);
+      res.set('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
+      return res.status(200).send(buffer);
+    } catch (error) {
+      return next(error);
+    }
+  }
+
   async verifyUser(req, res, next) {
     try {
       const result = await usersService.verifyUserAccount(

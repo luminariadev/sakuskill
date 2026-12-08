@@ -48,6 +48,8 @@ class BarterRepository {
         b.*,
         u1.nama AS nama_pengaju,
         u2.nama AS nama_penerima,
+        CASE WHEN u1.foto_profil IS NOT NULL AND u1.foto_profil <> '' THEN CONCAT('/users/', u1.user_id, '/avatar?v=', MD5(u1.foto_profil)) ELSE NULL END AS foto_profil_pengaju,
+        CASE WHEN u2.foto_profil IS NOT NULL AND u2.foto_profil <> '' THEN CONCAT('/users/', u2.user_id, '/avatar?v=', MD5(u2.foto_profil)) ELSE NULL END AS foto_profil_penerima,
         sl1.judul AS judul_gig_penerima,
         sl2.judul AS judul_gig_pengaju
       FROM barter_agreements b
@@ -115,6 +117,8 @@ class BarterRepository {
         b.konfirmasi_selesai_pengaju, b.konfirmasi_selesai_penerima,
         b.status, b.status_kode, b.dibuat_pada, b.diubah_pada,
         u1.nama AS nama_pengaju, u2.nama AS nama_penerima,
+        CASE WHEN u1.foto_profil IS NOT NULL AND u1.foto_profil <> '' THEN CONCAT('/users/', u1.user_id, '/avatar?v=', MD5(u1.foto_profil)) ELSE NULL END AS foto_profil_pengaju,
+        CASE WHEN u2.foto_profil IS NOT NULL AND u2.foto_profil <> '' THEN CONCAT('/users/', u2.user_id, '/avatar?v=', MD5(u2.foto_profil)) ELSE NULL END AS foto_profil_penerima,
         rev.rating AS rating_saya,
         (rev.review_id IS NOT NULL) AS sudah_diulas,
         (SELECT c1.tautan_berkas FROM barter_confirmations c1 WHERE c1.barter_id = b.barter_id AND c1.user_id = b.pengaju_id LIMIT 1) AS tautan_berkas_pengaju,

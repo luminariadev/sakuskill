@@ -27,8 +27,11 @@ class ServiceCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  // TODO(anggota-5): pakai foto profil bila backend menyediakan.
-                  InitialsAvatar(name: listing.providerName, size: 32),
+                  InitialsAvatar(
+                    name: listing.providerName,
+                    photoUrl: listing.providerAvatarUrl,
+                    size: 32,
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Column(

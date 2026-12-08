@@ -263,6 +263,7 @@ class _BarterWorkroomPageState extends State<BarterWorkroomPage> {
         _PartyTaskCard(
           roleTitle: 'KEWAJIBAN PENGAJU BARTER',
           name: pengajuName,
+          photoUrl: b?.fotoProfilPengaju,
           deliverable:
               b?.deskripsiJasaPengaju ?? 'Desain UI Web Landing Page (Figma)',
           agreed: setujuPengaju,
@@ -273,6 +274,7 @@ class _BarterWorkroomPageState extends State<BarterWorkroomPage> {
         _PartyTaskCard(
           roleTitle: 'KEWAJIBAN PENERIMA BARTER',
           name: penerimaName,
+          photoUrl: b?.fotoProfilPenerima,
           deliverable:
               b?.deskripsiJasaPenerima ?? 'Editing Video Teaser Reels 30 Detik',
           agreed: setujuPenerima,
@@ -440,12 +442,14 @@ class _PartyTaskCard extends StatelessWidget {
     required this.deliverable,
     required this.agreed,
     required this.completed,
+    this.photoUrl,
     this.deliverableLink,
     this.completionNote,
   });
 
   final String roleTitle;
   final String name;
+  final String? photoUrl;
   final String deliverable;
   final bool agreed;
   final bool completed;
@@ -479,7 +483,7 @@ class _PartyTaskCard extends StatelessWidget {
           PersonRow(
             name: name,
             subtitle: deliverable,
-            leading: InitialsAvatar(name: name, size: 40),
+            leading: InitialsAvatar(name: name, photoUrl: photoUrl, size: 40),
           ),
           Wrap(
             spacing: 8,

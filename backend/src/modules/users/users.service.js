@@ -59,6 +59,10 @@ class UsersService {
     return this.attachCapabilities(profile, false);
   }
 
+  async getUserAvatar(userId) {
+    return usersRepository.findAvatarById(userId);
+  }
+
   async updateMyProfile(userId, payload) {
     try {
       await usersRepository.updateProfile(userId, {

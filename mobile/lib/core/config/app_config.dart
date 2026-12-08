@@ -33,6 +33,23 @@ abstract final class AppConfig {
     return 'https://sakuskill.vercel.app/api/v1';
   }
 
+  /// Mengubah path media relatif (mis. `/users/<id>/avatar?v=...`) menjadi URL
+  /// absolut terhadap [apiBaseUrl], sekaligus meneruskan `data:image/...` & HTTP/S.
+  static String? resolveMediaUrl(String? raw) {
+    if (raw == null) return null;
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return null;
+    if (trimmed.startsWith('data:image/') ||
+        trimmed.startsWith('https://') ||
+        trimmed.startsWith('http://')) {
+      return trimmed;
+    }
+    final base = apiBaseUrl.endsWith('/')
+        ? apiBaseUrl.substring(0, apiBaseUrl.length - 1)
+        : apiBaseUrl;
+    return trimmed.startsWith('/') ? '$base$trimmed' : '$base/$trimmed';
+  }
+
   static const Duration networkTimeout = Duration(seconds: 30);
 
   /// Titik pusat default: UIN Sunan Gunung Djati Kampus 1, Jl. A.H. Nasution,

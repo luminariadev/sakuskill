@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:sakuskill/app.dart';
 import 'package:sakuskill/core/config/app_config.dart';
 import 'package:sakuskill/core/di/app_dependencies.dart';
@@ -19,7 +21,14 @@ import 'package:sakuskill/features/barter/presentation/pages/barter_propose_page
 import 'package:sakuskill/features/barter/presentation/pages/barter_workroom_page.dart';
 import 'package:sakuskill/features/complaint/presentation/pages/complaint_page.dart';
 import 'package:sakuskill/features/complaint/presentation/pages/help_center_page.dart';
+import 'package:sakuskill/features/discovery/data/datasources/discovery_local_data_source.dart';
+import 'package:sakuskill/features/discovery/data/datasources/discovery_remote_data_source.dart';
+import 'package:sakuskill/features/discovery/data/models/service_listing_model.dart';
+import 'package:sakuskill/features/discovery/data/repositories/discovery_repository_impl.dart';
+import 'package:sakuskill/features/discovery/domain/entities/discovery_filter.dart';
 import 'package:sakuskill/features/discovery/domain/entities/service_listing.dart';
+import 'package:sakuskill/features/discovery/presentation/controllers/discovery_scope.dart';
+import 'package:sakuskill/features/discovery/presentation/pages/campus_map_page.dart';
 import 'package:sakuskill/features/discovery/presentation/pages/service_detail_page.dart';
 import 'package:sakuskill/features/escrow/data/datasources/escrow_remote_data_source.dart';
 import 'package:sakuskill/features/escrow/data/models/escrow_order_model.dart';
@@ -979,7 +988,7 @@ void main() {
     expect(find.byKey(const Key('search-input')), findsOneWidget);
   });
 
-  testWidgets('PinnedChatScaffold: bubble terbaru teratas & tombol + sisipkan template',
+  testWidgets('PinnedChatScaffold: chat lama di atas, terbaru di bawah & tombol + sisipkan template',
       (tester) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -996,9 +1005,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final topNew = tester.getTopLeft(find.text('Pesan Kedua (Terbaru)')).dy;
     final topOld = tester.getTopLeft(find.text('Pesan Pertama (Lama)')).dy;
-    expect(topNew, lessThan(topOld));
+    final topNew = tester.getTopLeft(find.text('Pesan Kedua (Terbaru)')).dy;
+    expect(topOld, lessThan(topNew));
 
     await tester.tap(find.byKey(const Key('chat-quick-insert')));
     await tester.pumpAndSettle();
@@ -1163,6 +1172,251 @@ void main() {
     expect(barter.ratingSaya, 4);
     expect(barter.tautanBerkasPengaju, 'https://drive.google.com/a');
     expect(barter.lastMessageText, 'Hasil barter selesai');
+  });
+
+  testWidgets('OrderChatPage & EscrowPaymentPage: mencegah bayar 2x saat pembayaran sudah lunas + tenggat 1 hari akurat',
+      (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    AppConfig.customUseMockData = false;
+    addTearDown(() => AppConfig.customUseMockData = null);
+
+    AuthSession.instance.save(
+      token: 'tok-cust',
+      id: 'cust-1',
+      name: 'Pelanggan QA',
+      userEmail: 'cust@example.com',
+      userRole: 'Mahasiswa',
+    );
+    addTearDown(AuthSession.instance.clear);
+
+    const paidAcceptedOrder = EscrowOrderModel(
+      orderId: 'ord-paid-1',
+      kodePesanan: 'ORD-57DDA966',
+      judulLayanan: 'Bimbingan Belajar',
+      statusPesanan: 'Disepakati',
+      statusEscrow: 'Dana Ditahan (Saldo Dompet)',
+      harga: 50000,
+      stepperTahap: 2,
+      statusKode: 'accepted',
+      paymentStatusKode: 'success',
+      bolehLanjutInProgress: true,
+      pelangganId: 'cust-1',
+      penyediaId: 'prov-1',
+      namaLawanTransaksi: 'Ivana Ariyanti',
+      peranLawanTransaksi: 'Penyedia Jasa',
+      detikTersisa: 86400 + 780, // 1 hari + 13 menit tetap terbaca Tenggat: 1 Hari
+    );
+
+    await tester.pumpWidget(
+      AppScope(
+        dependencies: AppDependencies.offline(),
+        child: const MaterialApp(home: OrderChatPage(order: paidAcceptedOrder)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('chat-agree')), findsNothing);
+    expect(find.byKey(const Key('chat-payment-paid-banner')), findsOneWidget);
+    expect(find.byKey(const Key('chat-track-paid')), findsOneWidget);
+    expect(find.textContaining('Tenggat: 1 Hari'), findsOneWidget);
+
+    await tester.pumpWidget(
+      AppScope(
+        dependencies: AppDependencies.offline(),
+        child: const MaterialApp(
+          key: ValueKey('payment-guard'),
+          home: EscrowPaymentPage(order: paidAcceptedOrder),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('payment-already-paid')), findsOneWidget);
+    expect(find.byKey(const Key('payment-submit')), findsNothing);
+  });
+
+  testWidgets('BarterProposePage: menampilkan seluruh 8 mitra cocok tanpa dipotong 5',
+      (tester) async {
+    tester.view.physicalSize = const Size(1080, 3200);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    AppConfig.customUseMockData = false;
+    addTearDown(() => AppConfig.customUseMockData = null);
+
+    final eightCandidates = [
+      for (var i = 1; i <= 8; i++)
+        ServiceListing(
+          id: 'cand-$i',
+          title: 'Layanan Barter $i',
+          description: 'Jasa keahlian $i siap ditukar.',
+          offerType: OfferType.paidAndBarter,
+          providerName: 'Mitra $i',
+          providerId: 'u-$i',
+          skillName: 'Desain UI/UX',
+          category: 'Desain',
+          barterWant: 'Editing Video',
+        ),
+    ];
+
+    await tester.pumpWidget(
+      AppScope(
+        dependencies: AppDependencies.offline(),
+        child: MaterialApp(
+          home: BarterProposePage(initialCandidates: eightCandidates),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('MITRA COCOK (8)'), findsOneWidget);
+    for (var i = 1; i <= 8; i++) {
+      expect(find.byKey(ValueKey('match-cand-$i')), findsOneWidget);
+    }
+  });
+
+  test('Model avatar resolution mengubah relative /users/:id/avatar ke URL absolut', () {
+    final listing = ServiceListingModel.fromJson({
+      'listing_id': 'lst-av-1',
+      'judul': 'Desain Poster',
+      'deskripsi': 'Cepat',
+      'harga': 50000,
+      'tipe_penawaran': 'Berbayar',
+      'nama_penyedia': 'Ivana Ariyanti',
+      'penyedia_id': 'u-ivana',
+      'foto_profil_penyedia': '/users/u-ivana/avatar?v=abc123',
+      'nama_keterampilan': 'Desain',
+      'kategori': 'Desain',
+    });
+    expect(
+      listing.providerAvatarUrl,
+      '${AppConfig.apiBaseUrl}/users/u-ivana/avatar?v=abc123',
+    );
+
+    final order = EscrowOrderModel.fromJson({
+      'order_id': 'ord-av-1',
+      'pelanggan_id': 'u-me',
+      'penyedia_id': 'u-ivana',
+      'lawan_transaksi': {
+        'user_id': 'u-ivana',
+        'nama': 'Ivana Ariyanti',
+        'peran': 'Penyedia Jasa',
+        'foto_profil': '/users/u-ivana/avatar?v=xyz',
+      },
+    });
+    expect(
+      order.fotoProfilLawanTransaksi,
+      '${AppConfig.apiBaseUrl}/users/u-ivana/avatar?v=xyz',
+    );
+
+    final barter = BarterAgreementModel.fromJson({
+      'barter_id': 'btr-av-1',
+      'pengaju_id': 'u-me',
+      'penerima_id': 'u-ivana',
+      'foto_profil_pengaju': '/users/u-me/avatar?v=1',
+      'foto_profil_penerima': '/users/u-ivana/avatar?v=2',
+    });
+    expect(
+      barter.partnerAvatarUrl('u-me'),
+      '${AppConfig.apiBaseUrl}/users/u-ivana/avatar?v=2',
+    );
+  });
+
+  test('DiscoveryRepositoryImpl cache menyaring radius/kind tanpa request berulang', () async {
+    var netCalls = 0;
+    final mockHttp = MockClient((req) async {
+      netCalls++;
+      return http.Response(
+        jsonEncode({
+          'success': true,
+          'data': [
+            {
+              'listing_id': 'l-1',
+              'judul': 'Jasa 1',
+              'deskripsi': 'Deskripsi 1',
+              'harga': 50000,
+              'tipe_penawaran': 'Berbayar',
+              'nama_penyedia': 'User Satu',
+              'penyedia_id': 'u-1',
+              'nama_keterampilan': 'Desain',
+              'kategori': 'Desain',
+              'latitude': AppConfig.campusCenter.latitude,
+              'longitude': AppConfig.campusCenter.longitude,
+              'jarak_km': 0,
+            },
+            {
+              'listing_id': 'l-2',
+              'judul': 'Jasa 2',
+              'deskripsi': 'Deskripsi 2',
+              'harga': 60000,
+              'tipe_penawaran': 'Berbayar dan Barter',
+              'nama_penyedia': 'User Dua',
+              'penyedia_id': 'u-2',
+              'nama_keterampilan': 'Video',
+              'kategori': 'Fotografi',
+              'latitude': AppConfig.campusCenter.latitude,
+              'longitude': AppConfig.campusCenter.longitude,
+              'jarak_km': 0,
+            },
+          ],
+        }),
+        200,
+      );
+    });
+
+    final repo = DiscoveryRepositoryImpl(
+      remote: DiscoveryRemoteDataSource(client: mockHttp),
+      local: const DiscoveryLocalDataSource(),
+      forceLocal: false,
+    );
+
+    final first = await repo.searchNearby(const DiscoveryFilter(radiusMeters: 2000));
+    expect(netCalls, 1);
+    expect(first.listings.length, 2);
+    expect(repo.cachedListings.length, 2);
+
+    final filtered = await repo.searchNearby(
+      const DiscoveryFilter(radiusMeters: 1000, barterOnly: true),
+    );
+    expect(netCalls, 1, reason: 'Filter radius lebih kecil & barter harus pakai cache 0ms');
+    expect(filtered.listings.map((e) => e.id).toList(), ['l-2']);
+  });
+
+  testWidgets('CampusMapPage Explore menampilkan deck geser banyak jasa di radar',
+      (tester) async {
+    tester.view.physicalSize = const Size(1080, 2600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final deps = AppDependencies.offline();
+    final discoveryController = deps.createDiscoveryController();
+    addTearDown(discoveryController.dispose);
+    await discoveryController.init();
+
+    await tester.pumpWidget(
+      AppScope(
+        dependencies: deps,
+        child: DiscoveryScope(
+          controller: discoveryController,
+          child: const MaterialApp(
+            home: Scaffold(
+              body: CampusMapPage(enableTileNetwork: false),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('1 dari '), findsOneWidget);
+    expect(find.byKey(const Key('map-next-card')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('map-next-card')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('2 dari '), findsOneWidget);
   });
 }
 

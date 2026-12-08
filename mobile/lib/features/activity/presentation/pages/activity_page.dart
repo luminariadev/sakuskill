@@ -17,6 +17,7 @@ import '../../../../core/widgets/saku_buttons.dart';
 import '../../../../core/widgets/saku_surfaces.dart';
 import '../../../auth/data/auth_session.dart';
 import '../../../barter/data/models/barter_model.dart';
+import '../../../chat/presentation/pages/inbox_page.dart';
 import '../../../escrow/data/models/escrow_order_model.dart';
 import '../../../escrow/presentation/pages/incoming_order_page.dart';
 
@@ -41,7 +42,23 @@ class _ActivityPageState extends State<ActivityPage> {
     super.didChangeDependencies();
     if (_initialized) return;
     _initialized = true;
-    _loadOrders();
+    final uid = AuthSession.instance.userId;
+    final token = AuthSession.instance.accessToken;
+    final cachedOrders = InboxPage.cachedOrdersFor(uid, token);
+    final cachedBarters = InboxPage.cachedBartersFor(uid, token);
+    if (cachedOrders.isNotEmpty || cachedBarters.isNotEmpty) {
+      final normUid = (uid ?? '').trim().toLowerCase();
+      _customerOrders = cachedOrders
+          .where((o) => (o.pelangganId ?? '').trim().toLowerCase() == normUid)
+          .toList(growable: false);
+      _providerOrders = cachedOrders
+          .where((o) => (o.penyediaId ?? '').trim().toLowerCase() == normUid)
+          .toList(growable: false);
+      _liveBarters = cachedBarters;
+      _loadOrders(silent: true);
+    } else {
+      _loadOrders();
+    }
     _pollTimer = Timer.periodic(const Duration(seconds: 20), (_) {
       if (!mounted || !TickerMode.of(context)) return;
       _loadOrders(silent: true);
@@ -57,33 +74,47 @@ class _ActivityPageState extends State<ActivityPage> {
   Future<void> _loadOrders({bool silent = false}) async {
     if (AppConfig.useMockData) return;
     final token = AuthSession.instance.accessToken;
+    final uid = AuthSession.instance.userId;
     if (token == null || token.isEmpty) return;
 
-    if (!silent) setState(() => _loadingOrders = true);
+    if (!silent && _customerOrders.isEmpty && _providerOrders.isEmpty) {
+      setState(() => _loadingOrders = true);
+    }
     final deps = AppScope.of(context);
 
     try {
       final results = await Future.wait([
-        deps.escrowRepository.fetchMyOrders(peran: 'pelanggan'),
-        deps.escrowRepository.fetchMyOrders(peran: 'penyedia'),
+        deps.escrowRepository.fetchMyOrders(peran: ''),
         deps.barterDataSource
             .listMyBarters()
             .catchError((_) => const <BarterAgreementModel>[]),
       ]);
 
-      final custRes = results[0] as dynamic;
-      final provRes = results[1] as dynamic;
-      final barters = results[2] as List<BarterAgreementModel>;
+      final allRes = results[0] as dynamic;
+      final barters = results[1] as List<BarterAgreementModel>;
       if (!mounted) return;
 
-      if (!custRes.isFallback && !provRes.isFallback) {
-        final custList = custRes.data as List<EscrowOrderModel>;
-        final provList = provRes.data as List<EscrowOrderModel>;
+      if (!allRes.isFallback) {
+        final allOrders = allRes.data as List<EscrowOrderModel>;
+        final normUid = (uid ?? '').trim().toLowerCase();
+        final custList = allOrders
+            .where((o) => (o.pelangganId ?? '').trim().toLowerCase() == normUid)
+            .toList(growable: false);
+        final provList = allOrders
+            .where((o) => (o.penyediaId ?? '').trim().toLowerCase() == normUid)
+            .toList(growable: false);
+
+        InboxPage.updateCache(
+          userId: uid,
+          token: token,
+          orders: allOrders,
+          barters: barters,
+        );
 
         AccountFinanceStore.instance.syncFromOrders(
           providerOrders: provList,
           customerOrders: custList,
-          userId: AuthSession.instance.userId,
+          userId: uid,
         );
 
         setState(() {
@@ -423,6 +454,7 @@ class _LiveBarterCard extends StatelessWidget {
                   '${barter.deskripsiJasaPengaju} ⇄ ${barter.deskripsiJasaPenerima}',
               leading: InitialsAvatar(
                 name: partnerName.isEmpty ? 'Mitra' : partnerName,
+                photoUrl: barter.partnerAvatarUrl(myId),
                 size: 40,
               ),
               trailing: partnerId.isEmpty
@@ -764,7 +796,11 @@ class _LiveOrderCard extends StatelessWidget {
             child: PersonRow(
               name: name,
               subtitle: order.judulLayanan,
-              leading: InitialsAvatar(name: name, size: 40),
+              leading: InitialsAvatar(
+                name: name,
+                photoUrl: order.fotoProfilLawanTransaksi,
+                size: 40,
+              ),
               trailing: partnerId.isEmpty
                   ? null
                   : const Icon(

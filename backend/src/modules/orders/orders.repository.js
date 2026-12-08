@@ -86,7 +86,19 @@ class OrdersRepository {
         o.dibuat_pada,
         o.diubah_pada,
         up.nama AS nama_pelanggan,
-        uj.nama AS nama_penyedia
+        uj.nama AS nama_penyedia,
+        CASE
+          WHEN up.foto_profil IS NOT NULL AND up.foto_profil <> ''
+          THEN CONCAT('/users/', up.user_id, '/avatar?v=', MD5(up.foto_profil))
+          ELSE NULL
+        END AS foto_profil_pelanggan,
+        CASE
+          WHEN uj.foto_profil IS NOT NULL AND uj.foto_profil <> ''
+          THEN CONCAT('/users/', uj.user_id, '/avatar?v=', MD5(uj.foto_profil))
+          ELSE NULL
+        END AS foto_profil_penyedia,
+        GREATEST(0, COALESCE(EXTRACT(EPOCH FROM (o.tenggat_pekerjaan - NOW()))::int, 0)) AS detik_tersisa_server,
+        (o.tenggat_pekerjaan IS NOT NULL AND o.status_kode NOT IN ('completed', 'rejected', 'cancelled') AND o.tenggat_pekerjaan < NOW()) AS is_terlambat_server
       FROM orders o
       JOIN users up ON up.user_id = o.pelanggan_id
       JOIN users uj ON uj.user_id = o.penyedia_id
@@ -136,6 +148,11 @@ class OrdersRepository {
       reviews,
       active_time_extension: extensions[0] || null,
       deliverable: this._buildDeliverable(order),
+      sla: {
+        tenggat: order.tenggat_pekerjaan,
+        detik_tersisa: Number(order.detik_tersisa_server ?? 0),
+        is_terlambat: Boolean(order.is_terlambat_server),
+      },
     };
   }
 
@@ -165,6 +182,10 @@ class OrdersRepository {
       '  o.harga_kesepakatan, o.tenggat_pekerjaan,',
       '  o.status_pesanan, o.status_kode, o.dibuat_pada, o.diubah_pada,',
       '  up.nama AS nama_pelanggan, uj.nama AS nama_penyedia,',
+      '  CASE WHEN up.foto_profil IS NOT NULL AND up.foto_profil <> \'\' THEN CONCAT(\'/users/\', up.user_id, \'/avatar?v=\', MD5(up.foto_profil)) ELSE NULL END AS foto_profil_pelanggan,',
+      '  CASE WHEN uj.foto_profil IS NOT NULL AND uj.foto_profil <> \'\' THEN CONCAT(\'/users/\', uj.user_id, \'/avatar?v=\', MD5(uj.foto_profil)) ELSE NULL END AS foto_profil_penyedia,',
+      '  GREATEST(0, COALESCE(EXTRACT(EPOCH FROM (o.tenggat_pekerjaan - NOW()))::int, 0)) AS detik_tersisa_server,',
+      '  (o.tenggat_pekerjaan IS NOT NULL AND o.status_kode NOT IN (\'completed\', \'rejected\', \'cancelled\') AND o.tenggat_pekerjaan < NOW()) AS is_terlambat_server,',
       '  p.payment_id, p.status_kode AS payment_status_kode,',
       '  p.status_pembayaran, p.metode_simulasi, p.nominal AS payment_nominal,',
       '  EXISTS (',
@@ -217,6 +238,12 @@ class OrdersRepository {
           user_id: isProvider ? row.pelanggan_id : row.penyedia_id,
           nama: isProvider ? row.nama_pelanggan : row.nama_penyedia,
           peran: isProvider ? 'Pelanggan' : 'Penyedia Jasa',
+          foto_profil: isProvider ? (row.foto_profil_pelanggan || null) : (row.foto_profil_penyedia || null),
+        },
+        sla: {
+          tenggat: row.tenggat_pekerjaan,
+          detik_tersisa: Number(row.detik_tersisa_server ?? 0),
+          is_terlambat: Boolean(row.is_terlambat_server),
         },
         payment: row.payment_status_kode
           ? {

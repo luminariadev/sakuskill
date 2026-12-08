@@ -52,10 +52,20 @@ class OrdersService {
   buildOpponent(order, viewerUserId) {
     if (!order || !viewerUserId) return null;
     if (order.penyedia_id === viewerUserId) {
-      return { user_id: order.pelanggan_id, nama: order.nama_pelanggan, peran: 'Pelanggan' };
+      return {
+        user_id: order.pelanggan_id,
+        nama: order.nama_pelanggan,
+        peran: 'Pelanggan',
+        foto_profil: order.foto_profil_pelanggan || null,
+      };
     }
     if (order.pelanggan_id === viewerUserId) {
-      return { user_id: order.penyedia_id, nama: order.nama_penyedia, peran: 'Penyedia Jasa' };
+      return {
+        user_id: order.penyedia_id,
+        nama: order.nama_penyedia,
+        peran: 'Penyedia Jasa',
+        foto_profil: order.foto_profil_penyedia || null,
+      };
     }
     return null;
   }

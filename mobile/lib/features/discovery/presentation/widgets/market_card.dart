@@ -73,7 +73,11 @@ class MarketCard extends StatelessWidget {
             _ClayCategoryHeader(listing: listing),
             Row(
               children: [
-                InitialsAvatar(name: listing.providerName, size: 22),
+                InitialsAvatar(
+                  name: listing.providerName,
+                  photoUrl: listing.providerAvatarUrl,
+                  size: 22,
+                ),
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(

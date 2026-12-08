@@ -1,3 +1,4 @@
+import '../../../../core/config/app_config.dart';
 import '../../../auth/data/auth_session.dart';
 
 class OrderTimeExtensionModel {
@@ -49,6 +50,7 @@ class EscrowOrderModel {
     this.labelStepper,
     this.namaLawanTransaksi,
     this.peranLawanTransaksi,
+    this.fotoProfilLawanTransaksi,
     this.tenggat,
     this.detikTersisa,
     this.terlambatDetik = 0,
@@ -89,6 +91,7 @@ class EscrowOrderModel {
   final String? labelStepper;
   final String? namaLawanTransaksi;
   final String? peranLawanTransaksi;
+  final String? fotoProfilLawanTransaksi;
   final DateTime? tenggat;
   final int? detikTersisa;
   final int terlambatDetik;
@@ -294,6 +297,14 @@ class EscrowOrderModel {
         : viewerIsProvider
             ? 'Pelanggan'
             : (rawNamaPenyedia != null ? 'Penyedia Jasa' : null);
+    final rawFotoPelanggan = json['foto_profil_pelanggan']?.toString();
+    final rawFotoPenyedia = json['foto_profil_penyedia']?.toString();
+    final resolvedOpponentPhoto = AppConfig.resolveMediaUrl(
+      lawan?['foto_profil']?.toString() ??
+          (viewerIsProvider
+              ? (rawFotoPelanggan ?? rawFotoPenyedia)
+              : (rawFotoPenyedia ?? rawFotoPelanggan)),
+    );
 
     return EscrowOrderModel(
       orderId: orderId,
@@ -333,6 +344,7 @@ class EscrowOrderModel {
           (json['label_stepper'] ?? json['status_pesanan']) as String?,
       namaLawanTransaksi: resolvedOpponentName,
       peranLawanTransaksi: resolvedOpponentRole,
+      fotoProfilLawanTransaksi: resolvedOpponentPhoto,
       tenggat: parsedTenggat,
       detikTersisa: computedRemaining,
       terlambatDetik: computedLateSeconds,
@@ -389,6 +401,7 @@ class EscrowOrderModel {
     String? labelStepper,
     String? namaLawanTransaksi,
     String? peranLawanTransaksi,
+    String? fotoProfilLawanTransaksi,
     DateTime? tenggat,
     int? detikTersisa,
     int? terlambatDetik,
@@ -427,6 +440,8 @@ class EscrowOrderModel {
       labelStepper: labelStepper ?? this.labelStepper,
       namaLawanTransaksi: namaLawanTransaksi ?? this.namaLawanTransaksi,
       peranLawanTransaksi: peranLawanTransaksi ?? this.peranLawanTransaksi,
+      fotoProfilLawanTransaksi:
+          fotoProfilLawanTransaksi ?? this.fotoProfilLawanTransaksi,
       tenggat: tenggat ?? this.tenggat,
       detikTersisa: detikTersisa ?? this.detikTersisa,
       terlambatDetik: terlambatDetik ?? this.terlambatDetik,

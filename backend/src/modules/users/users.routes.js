@@ -19,7 +19,10 @@ router.patch('/me', authenticate, validateRequest(updateProfileSchema), (req, re
   usersController.updateMe(req, res, next)
 );
 
-// Endpoint profil publik penyedia jasa (FR-11)
+// Endpoint profil publik & avatar penyedia jasa (FR-11)
+router.get('/:id/avatar', validateRequest(userIdParamSchema), (req, res, next) =>
+  usersController.getAvatar(req, res, next)
+);
 router.get('/:id', validateRequest(userIdParamSchema), (req, res, next) =>
   usersController.getPublicProfile(req, res, next)
 );

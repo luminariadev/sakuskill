@@ -10,6 +10,7 @@ import '../../../../core/state/account_finance_store.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utils/formatters.dart';
+import '../../../../core/widgets/initials_avatar.dart';
 import '../../../../core/widgets/saku_buttons.dart';
 import '../../../../core/widgets/saku_screen.dart';
 import '../../../../core/widgets/saku_sheets.dart';
@@ -392,10 +393,13 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
             if (showCustomerActions)
               SakuButton(
                 label: 'Lanjut Pembayaran Escrow (${formatRupiah(amount)})',
-                onPressed: () => Navigator.of(context).pushNamed(
-                  AppRoutes.payment,
-                  arguments: currentOrder,
-                ),
+                onPressed: () async {
+                  await Navigator.of(context).pushNamed(
+                    AppRoutes.payment,
+                    arguments: currentOrder,
+                  );
+                  if (mounted) _syncLatestDetail();
+                },
               ),
             if (!AppConfig.useMockData && isProviderRole)
               const InfoBox(
@@ -554,6 +558,13 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
                     ? '${currentOrder.opponentRoleLabel()} · $orderCode'
                     : '4.9 ★ · Desainer Grafis Cibiru',
                 asset: currentOrder == null ? demo.providerAsset : null,
+                leading: currentOrder == null
+                    ? null
+                    : InitialsAvatar(
+                        name: counterpartyFullName,
+                        photoUrl: currentOrder.fotoProfilLawanTransaksi,
+                        size: 40,
+                      ),
               ),
               Text(
                 briefLines.join('\n'),

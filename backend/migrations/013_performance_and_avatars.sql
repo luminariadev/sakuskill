@@ -1,0 +1,10 @@
+CREATE INDEX IF NOT EXISTS idx_service_listings_penyedia_id ON service_listings(penyedia_id);
+CREATE INDEX IF NOT EXISTS idx_service_listings_status ON service_listings(status);
+CREATE INDEX IF NOT EXISTS idx_service_listings_lokasi_gist ON service_listings USING GIST (lokasi);
+CREATE INDEX IF NOT EXISTS idx_orders_pelanggan_id ON orders(pelanggan_id);
+CREATE INDEX IF NOT EXISTS idx_orders_penyedia_id ON orders(penyedia_id);
+CREATE INDEX IF NOT EXISTS idx_orders_listing_status ON orders(listing_id, status_kode);
+CREATE INDEX IF NOT EXISTS idx_barter_pengaju_id ON barter_agreements(pengaju_id);
+CREATE INDEX IF NOT EXISTS idx_barter_penerima_id ON barter_agreements(penerima_id);
+CREATE INDEX IF NOT EXISTS idx_barter_listings_status ON barter_agreements(listing_id, listing_pengaju_id, status_kode);
+CREATE INDEX IF NOT EXISTS idx_payments_order_status ON payments(order_id, status_kode);

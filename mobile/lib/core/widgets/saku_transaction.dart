@@ -110,7 +110,7 @@ class ChatThread extends StatefulWidget {
     this.hint = 'Ketik pesan kesepakatan...',
     this.barter = false,
     this.showComposer = true,
-    this.newestFirst = true,
+    this.newestFirst = false,
     this.quickTemplates = const [],
   });
 
@@ -203,7 +203,7 @@ class PinnedChatScaffold extends StatefulWidget {
     this.barter = false,
     this.hint = 'Ketik pesan kesepakatan...',
     this.emptyNotice,
-    this.newestFirst = true,
+    this.newestFirst = false,
     this.quickTemplates = const [],
   });
 
@@ -225,9 +225,46 @@ class PinnedChatScaffold extends StatefulWidget {
 
 class _PinnedChatScaffoldState extends State<PinnedChatScaffold> {
   final _input = TextEditingController();
+  final _scrollCtrl = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    if (!widget.newestFirst && widget.messages.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToBottom(animate: false));
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant PinnedChatScaffold oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!widget.newestFirst &&
+        (widget.messages.length > oldWidget.messages.length ||
+            (oldWidget.loading && !widget.loading && widget.messages.isNotEmpty))) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _scrollToBottom(animate: oldWidget.messages.isNotEmpty),
+      );
+    }
+  }
+
+  void _scrollToBottom({bool animate = true}) {
+    if (!mounted || !_scrollCtrl.hasClients) return;
+    final max = _scrollCtrl.position.maxScrollExtent;
+    if (max <= 0) return;
+    if (animate) {
+      _scrollCtrl.animateTo(
+        max,
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+      );
+    } else {
+      _scrollCtrl.jumpTo(max);
+    }
+  }
 
   @override
   void dispose() {
+    _scrollCtrl.dispose();
     _input.dispose();
     super.dispose();
   }
@@ -239,6 +276,9 @@ class _PinnedChatScaffoldState extends State<PinnedChatScaffold> {
     final ok = await widget.onSendMessage(text);
     if (ok && mounted) {
       _input.clear();
+      if (!widget.newestFirst) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToBottom());
+      }
     }
   }
 
@@ -249,6 +289,7 @@ class _PinnedChatScaffoldState extends State<PinnedChatScaffold> {
       body: SafeArea(
         bottom: false,
         child: SingleChildScrollView(
+          controller: _scrollCtrl,
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
