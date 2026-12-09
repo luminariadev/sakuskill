@@ -369,6 +369,12 @@ class PaymentsService {
   }
 
   async confirmTopupMidtrans(user, { midtrans_order_id: midId }) {
+    // Order ID dibentuk di createTopupMidtransSnap; hanya pemiliknya yang boleh
+    // mengklaim saldo, supaya ID milik orang lain tidak bisa dipakai.
+    const shortUid = String(user.user_id || '').slice(0, 8).toUpperCase();
+    if (!String(midId || '').startsWith(`SK-TOPUP-${shortUid}-`)) {
+      throw new AppError('Transaksi top up tidak ditemukan.', 404, 'TOPUP_NOT_FOUND');
+    }
     let statusResp;
     try {
       statusResp = await midtransClient.getTransactionStatus(midId);

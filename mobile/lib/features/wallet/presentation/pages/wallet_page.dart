@@ -25,7 +25,7 @@ class WalletPage extends StatefulWidget {
   State<WalletPage> createState() => _WalletPageState();
 }
 
-class _WalletPageState extends State<WalletPage> {
+class _WalletPageState extends State<WalletPage> with WidgetsBindingObserver {
   int? _destination;
   int _channelIndex = 0;
   final _amountCtrl = TextEditingController();
@@ -39,6 +39,20 @@ class _WalletPageState extends State<WalletPage> {
   static const _bankChannels = ['BCA', 'Mandiri', 'BRI', 'BNI'];
   static const _ewalletChannels = ['GoPay', 'DANA', 'OVO', 'ShopeePay'];
   static const _quickAmounts = [25000, 50000, 100000];
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  /// Pulang dari halaman pembayaran → cek otomatis, tanpa menunggu "Cek Status".
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _pendingTopup != null) {
+      _checkPendingTopup(quietIfUnpaid: true);
+    }
+  }
 
   @override
   void didChangeDependencies() {
@@ -56,6 +70,7 @@ class _WalletPageState extends State<WalletPage> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _amountCtrl.dispose();
     _accountCtrl.dispose();
     super.dispose();
@@ -213,7 +228,7 @@ class _WalletPageState extends State<WalletPage> {
     }
   }
 
-  Future<void> _checkPendingTopup() async {
+  Future<void> _checkPendingTopup({bool quietIfUnpaid = false}) async {
     final pending = _pendingTopup;
     if (pending == null || _toppingUp) return;
     setState(() => _toppingUp = true);
@@ -234,13 +249,13 @@ class _WalletPageState extends State<WalletPage> {
             backgroundColor: Colors.green.shade700,
           ),
         );
-      } else {
+      } else if (!quietIfUnpaid) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(res.data.message)),
         );
       }
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || quietIfUnpaid) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
