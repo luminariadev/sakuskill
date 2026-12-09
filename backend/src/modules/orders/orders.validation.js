@@ -124,17 +124,77 @@ const createOrderReviewSchema = z.object({
   }),
 });
 
+const LAMPIRAN_TIPE_DIIZINKAN = [
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'application/pdf',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.ms-excel',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.ms-powerpoint',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  'application/zip',
+  'text/plain',
+];
+// Batas ukuran file asli (byte); base64 membuatnya ±33% lebih besar dan body JSON dibatasi 2 MB.
+const LAMPIRAN_MAKS_BYTE = 1400000;
+
+const lampiranSchema = z
+  .object({
+    nama: z.string({ required_error: 'Nama lampiran wajib diisi.' }).trim().min(1).max(255),
+    tipe: z.enum(LAMPIRAN_TIPE_DIIZINKAN, {
+      errorMap: () => ({ message: 'Jenis file lampiran tidak didukung.' }),
+    }),
+    ukuran: z
+      .number({ required_error: 'Ukuran lampiran wajib diisi.' })
+      .int()
+      .min(1)
+      .max(LAMPIRAN_MAKS_BYTE, 'Ukuran lampiran maksimal 1,4 MB.'),
+    data: z.string({ required_error: 'Data lampiran wajib diisi.' }),
+  })
+  .superRefine((lampiran, ctx) => {
+    const prefix = `data:${lampiran.tipe};base64,`;
+    if (!lampiran.data.startsWith(prefix)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['data'],
+        message: `Data lampiran harus diawali ${prefix}`,
+      });
+      return;
+    }
+    // Jangan percaya angka dari klien: hitung byte asli dari base64.
+    const base64 = lampiran.data.slice(prefix.length);
+    if (!/^[A-Za-z0-9+/]*={0,2}$/.test(base64)) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['data'], message: 'Data lampiran bukan base64 yang valid.' });
+      return;
+    }
+    const padding = base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0;
+    const byteAsli = Math.floor((base64.length * 3) / 4) - padding;
+    if (byteAsli > LAMPIRAN_MAKS_BYTE) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['ukuran'], message: 'Ukuran lampiran maksimal 1,4 MB.' });
+    }
+  });
+
 const createOrderMessageSchema = z.object({
   params: z.object({
     id: z.string().uuid('Format ID order harus berupa UUID yang valid.'),
   }),
-  body: z.object({
-    isi_pesan: z
-      .string({ required_error: 'isi_pesan wajib diisi.' })
-      .trim()
-      .min(1, 'Pesan tidak boleh kosong.')
-      .max(2000, 'Pesan maksimal 2000 karakter.'),
-  }),
+  body: z
+    .object({
+      isi_pesan: z.string().trim().max(2000, 'Pesan maksimal 2000 karakter.').optional(),
+      lampiran: lampiranSchema.optional(),
+    })
+    .superRefine((body, ctx) => {
+      if (!body.lampiran && !(body.isi_pesan && body.isi_pesan.length > 0)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['isi_pesan'],
+          message: 'Pesan tidak boleh kosong.',
+        });
+      }
+    }),
 });
 
 const requestRevisionSchema = z.object({

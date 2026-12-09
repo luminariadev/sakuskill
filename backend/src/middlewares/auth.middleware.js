@@ -61,6 +61,17 @@ const verifyTokenAndSession = async (token) => {
   };
 };
 
+// Status "Online": catat waktu aktif terakhir, paling sering sekali per 60 detik
+// per pengguna. Tidak ditunggu dan tidak boleh menggagalkan request.
+const touchLastActive = (userId) => {
+  db.query(
+    `UPDATE users SET terakhir_aktif = NOW()
+     WHERE user_id = $1
+       AND (terakhir_aktif IS NULL OR terakhir_aktif < NOW() - INTERVAL '60 seconds')`,
+    [userId]
+  ).catch(() => {});
+};
+
 // Wajib login untuk mengakses endpoint terproteksi (FR-04, NFR-07)
 const authenticate = async (req, res, next) => {
   try {
@@ -73,6 +84,7 @@ const authenticate = async (req, res, next) => {
       );
     }
     req.user = await verifyTokenAndSession(token);
+    touchLastActive(req.user.user_id);
     return next();
   } catch (error) {
     return next(error);

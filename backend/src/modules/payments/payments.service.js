@@ -351,7 +351,20 @@ class PaymentsService {
         is_sandbox: snap.is_sandbox,
       };
     } catch (err) {
-      throw new AppError(`Gagal membuat Top Up Midtrans: ${err.message}`, 502, 'MIDTRANS_SNAP_ERROR');
+      // Detail teknis hanya ke log server; pengguna tidak perlu tahu nama env.
+      console.error('[TOPUP] Midtrans gagal:', err.message);
+      if (/belum dikonfigurasi/i.test(err.message)) {
+        throw new AppError(
+          'Isi saldo lewat pembayaran online belum aktif di server ini. Gunakan saldo uji yang tersedia.',
+          503,
+          'TOPUP_UNAVAILABLE'
+        );
+      }
+      throw new AppError(
+        'Pembayaran isi saldo gagal dibuat. Coba lagi beberapa saat lagi.',
+        502,
+        'MIDTRANS_SNAP_ERROR'
+      );
     }
   }
 

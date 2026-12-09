@@ -75,11 +75,26 @@ Bila kata sandi benar tetapi `email_terverifikasi = false`:
 - Maksimal 5 percobaan per kode. Endpoint verify dan resend masuk `authRateLimiter`.
 - Kode lama hangus saat kode baru dikirim.
 
+## Status backend (sudah diimplementasikan)
+Tanpa layanan berbayar maupun pihak ketiga. Migrasi bernomor **015** (bukan 010) dan
+kolom `users.email_terverifikasi` berdefault `TRUE` agar akun lama, seed admin, dan skrip
+uji tidak terkunci; pendaftaran lewat API mengisi `FALSE` hanya saat fitur aktif.
+
+Fitur dikendalikan env, **nonaktif secara bawaan** (perilaku lama: register langsung memberi token):
+- `EMAIL_VERIFICATION_ENABLED=true` menyalakan fitur.
+- Tanpa `SMTP_HOST` (lokal/dev): kode dicetak ke log server `[DEV] kode verifikasi …`.
+  Di `NODE_ENV=production` tanpa SMTP, fitur otomatis tetap nonaktif supaya pengguna tidak terkunci.
+- Dengan `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM`:
+  email dikirim lewat SMTP milik Anda sendiri (mis. SMTP kampus / Gmail App Password).
+  Perlu `npm i nodemailer` di `backend/` (sengaja tidak jadi dependensi wajib).
+
+Uji: `npm run test:email` (pengecekan alur penuh, 429, 409, 5 kali salah, fitur nonaktif).
+
 ## Checklist backend
-- [ ] Migrasi 010 di lokal dan Neon
-- [ ] Register: tidak mengirim token, mengirim kode
-- [ ] `POST /auth/email/verify`
-- [ ] `POST /auth/email/resend` + batas 60 detik
-- [ ] Login menolak email belum terverifikasi (403 `EMAIL_NOT_VERIFIED`) dan mengirim kode
-- [ ] Layanan email + env di Vercel
-- [ ] Mode dev: kode dicetak ke log
+- [x] Migrasi (015) di lokal; di Neon otomatis lewat build Vercel
+- [x] Register: tidak mengirim token, mengirim kode
+- [x] `POST /auth/email/verify`
+- [x] `POST /auth/email/resend` + batas 60 detik
+- [x] Login menolak email belum terverifikasi (403 `EMAIL_NOT_VERIFIED`) dan mengirim kode
+- [ ] Layanan email + env di Vercel (opsional; butuh SMTP)
+- [x] Mode dev: kode dicetak ke log

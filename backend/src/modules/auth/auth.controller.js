@@ -7,7 +7,35 @@ class AuthController {
       const result = await authService.register(req.validated.body);
       return sendSuccess(res, {
         statusCode: 201,
-        message: 'Registrasi akun berhasil.',
+        message: result.perlu_verifikasi_email
+          ? 'Akun dibuat. Kode verifikasi dikirim ke email Anda.'
+          : 'Registrasi akun berhasil.',
+        data: result,
+      });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async verifyEmail(req, res, next) {
+    try {
+      const result = await authService.verifyEmail(req.validated.body);
+      return sendSuccess(res, {
+        statusCode: 200,
+        message: 'Email berhasil diverifikasi.',
+        data: result,
+      });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async resendEmailCode(req, res, next) {
+    try {
+      const result = await authService.resendEmailCode(req.validated.body.email);
+      return sendSuccess(res, {
+        statusCode: 200,
+        message: 'Jika email terdaftar, kode verifikasi baru telah dikirim.',
         data: result,
       });
     } catch (error) {

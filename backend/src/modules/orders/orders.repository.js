@@ -126,6 +126,8 @@ class OrdersRepository {
         o.diubah_pada,
         up.nama AS nama_pelanggan,
         uj.nama AS nama_penyedia,
+        up.terakhir_aktif AS terakhir_aktif_pelanggan,
+        uj.terakhir_aktif AS terakhir_aktif_penyedia,
         CASE
           WHEN up.foto_profil IS NOT NULL AND up.foto_profil <> ''
           THEN CONCAT('/users/', up.user_id, '/avatar?v=', MD5(up.foto_profil))
@@ -223,6 +225,7 @@ class OrdersRepository {
       '  o.harga_kesepakatan, o.tenggat_pekerjaan,',
       '  o.status_pesanan, o.status_kode, o.dibuat_pada, o.diubah_pada,',
       '  up.nama AS nama_pelanggan, uj.nama AS nama_penyedia,',
+      '  up.terakhir_aktif AS terakhir_aktif_pelanggan, uj.terakhir_aktif AS terakhir_aktif_penyedia,',
       '  CASE WHEN up.foto_profil IS NOT NULL AND up.foto_profil <> \'\' THEN CONCAT(\'/users/\', up.user_id, \'/avatar?v=\', MD5(up.foto_profil)) ELSE NULL END AS foto_profil_pelanggan,',
       '  CASE WHEN uj.foto_profil IS NOT NULL AND uj.foto_profil <> \'\' THEN CONCAT(\'/users/\', uj.user_id, \'/avatar?v=\', MD5(uj.foto_profil)) ELSE NULL END AS foto_profil_penyedia,',
       '  GREATEST(0, COALESCE(EXTRACT(EPOCH FROM (o.tenggat_pekerjaan - NOW()))::int, 0)) AS detik_tersisa_server,',
@@ -250,7 +253,7 @@ class OrdersRepository {
       '      WHERE m.sender_id <> $1',
       '        AND m.dibuat_pada > COALESCE(crs.last_read_at, \'1970-01-01\'::timestamptz)',
       '    ) AS unread_count,',
-      '    (ARRAY_AGG(m.isi_pesan ORDER BY m.dibuat_pada DESC))[1] AS last_message_text,',
+      '    (ARRAY_AGG(COALESCE(m.isi_pesan, \'Mengirim lampiran\') ORDER BY m.dibuat_pada DESC))[1] AS last_message_text,',
       '    (ARRAY_AGG(m.sender_id ORDER BY m.dibuat_pada DESC))[1] AS last_message_sender_id,',
       '    MAX(m.dibuat_pada) AS last_message_at',
       '  FROM order_messages m',
@@ -428,6 +431,22 @@ class OrdersRepository {
     );
   }
 
+  /** Baris pesan -> bentuk API: kolom lampiran_* dilipat jadi objek `lampiran` (atau null). */
+  _mapMessage(row) {
+    const { lampiran_data, lampiran_nama, lampiran_tipe, lampiran_ukuran, ...rest } = row;
+    return {
+      ...rest,
+      lampiran: lampiran_data
+        ? {
+            nama: lampiran_nama,
+            tipe: lampiran_tipe,
+            ukuran: lampiran_ukuran === null ? null : Number(lampiran_ukuran),
+            data: lampiran_data,
+          }
+        : null,
+    };
+  }
+
   async findMessagesByOrderId(orderId) {
     const sql = `
       SELECT
@@ -436,6 +455,10 @@ class OrdersRepository {
         m.sender_id,
         u.nama AS sender_nama,
         m.isi_pesan,
+        m.lampiran_data,
+        m.lampiran_nama,
+        m.lampiran_tipe,
+        m.lampiran_ukuran,
         m.dibuat_pada
       FROM order_messages m
       JOIN users u ON u.user_id = m.sender_id
@@ -443,16 +466,27 @@ class OrdersRepository {
       ORDER BY m.dibuat_pada ASC;
     `;
     const { rows } = await db.query(sql, [orderId]);
-    return rows;
+    return rows.map((row) => this._mapMessage(row));
   }
 
-  async createMessage({ orderId, senderId, isiPesan }) {
+  async createMessage({ orderId, senderId, isiPesan, lampiran = null }) {
     const insertSql = `
-      INSERT INTO order_messages (order_id, sender_id, isi_pesan)
-      VALUES ($1, $2, $3)
+      INSERT INTO order_messages (
+        order_id, sender_id, isi_pesan,
+        lampiran_data, lampiran_nama, lampiran_tipe, lampiran_ukuran
+      )
+      VALUES ($1, $2, $3, $4, $5, $6, $7)
       RETURNING message_id;
     `;
-    const { rows } = await db.query(insertSql, [orderId, senderId, isiPesan]);
+    const { rows } = await db.query(insertSql, [
+      orderId,
+      senderId,
+      isiPesan || null,
+      lampiran ? lampiran.data : null,
+      lampiran ? lampiran.nama : null,
+      lampiran ? lampiran.tipe : null,
+      lampiran ? lampiran.ukuran : null,
+    ]);
 
     const detailSql = `
       SELECT
@@ -461,6 +495,10 @@ class OrdersRepository {
         m.sender_id,
         u.nama AS sender_nama,
         m.isi_pesan,
+        m.lampiran_data,
+        m.lampiran_nama,
+        m.lampiran_tipe,
+        m.lampiran_ukuran,
         m.dibuat_pada
       FROM order_messages m
       JOIN users u ON u.user_id = m.sender_id
@@ -468,7 +506,7 @@ class OrdersRepository {
       LIMIT 1;
     `;
     const detail = await db.query(detailSql, [rows[0].message_id]);
-    return detail.rows[0];
+    return this._mapMessage(detail.rows[0]);
   }
 
   async createTimeExtension({ orderId, pengajuId, tambahanJam, alasan }) {

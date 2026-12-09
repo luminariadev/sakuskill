@@ -44,7 +44,29 @@ const loginSchema = z.object({
   }),
 });
 
+const emailField = z
+  .string({ required_error: 'Email wajib diisi.' })
+  .trim()
+  .email('Format alamat email tidak valid.')
+  .transform((val) => val.toLowerCase());
+
+const verifyEmailSchema = z.object({
+  body: z.object({
+    email: emailField,
+    kode: z
+      .string({ required_error: 'Kode verifikasi wajib diisi.' })
+      .trim()
+      .regex(/^\d{6}$/, 'Kode verifikasi terdiri dari 6 digit angka.'),
+  }),
+});
+
+const resendEmailSchema = z.object({
+  body: z.object({ email: emailField }),
+});
+
 module.exports = {
   registerSchema,
   loginSchema,
+  verifyEmailSchema,
+  resendEmailSchema,
 };

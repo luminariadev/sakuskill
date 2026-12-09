@@ -12,7 +12,9 @@
     "test:api": "node src/database/test-task2.js",
     "test:lifecycle": "node src/database/test-task3.js",
     "test:payment": "node src/database/test-task4.js",
-    "test:revision": "node src/database/test-revision.js"
+    "test:revision": "node src/database/test-revision.js",
+    "test:chat": "node src/database/test-chat-attachment.js",
+    "test:email": "node src/database/test-email-verification.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

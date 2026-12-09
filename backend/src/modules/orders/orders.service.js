@@ -390,7 +390,8 @@ class OrdersService {
     const created = await ordersRepository.createMessage({
       orderId,
       senderId: user.user_id,
-      isiPesan: payload.isi_pesan.trim(),
+      isiPesan: (payload.isi_pesan || '').trim(),
+      lampiran: payload.lampiran || null,
     });
     await markThreadRead(user.user_id, 'order', orderId).catch(() => {});
     return created;
