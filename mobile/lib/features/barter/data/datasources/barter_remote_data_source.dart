@@ -175,13 +175,22 @@ class BarterRemoteDataSource {
     return BarterAgreementModel.fromJson(json['data'] as JsonMap);
   }
 
-  Future<BarterAgreementModel> confirmCompletion(String barterId, {String? note}) async {
+  Future<BarterAgreementModel> confirmCompletion(
+    String barterId, {
+    String? note,
+    String? tautanBerkas,
+  }) async {
     final uri = Uri.parse('$_baseUrl/barter/$barterId/complete');
+    final trimmedLink = tautanBerkas?.trim();
     final response = await _client
         .post(
           uri,
           headers: await _headers(),
-          body: jsonEncode({'catatan': note ?? ''}),
+          body: jsonEncode({
+            'catatan': note ?? '',
+            if (trimmedLink != null && trimmedLink.isNotEmpty)
+              'tautan_berkas': trimmedLink,
+          }),
         )
         .timeout(AppConfig.networkTimeout);
 
@@ -235,5 +244,17 @@ class BarterRemoteDataSource {
 
     final json = _parseResponse(response, uri);
     return (json['data'] as JsonMap?) ?? <String, dynamic>{};
+  }
+
+  /// POST /api/v1/barter/:id/read
+  Future<void> markMessagesRead(String barterId) async {
+    try {
+      final uri = Uri.parse('$_baseUrl/barter/$barterId/read');
+      await _client
+          .post(uri, headers: await _headers())
+          .timeout(AppConfig.networkTimeout);
+    } catch (_) {
+      // Best-effort read receipt; ignore transient offline errors.
+    }
   }
 }

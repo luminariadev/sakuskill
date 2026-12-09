@@ -1,3 +1,4 @@
+import '../../../../core/config/app_config.dart';
 import '../../../../core/utils/geo.dart';
 import '../../domain/entities/service_listing.dart';
 
@@ -25,6 +26,10 @@ abstract final class ServiceListingModel {
       offerType: OfferType.fromApi(json['tipe_penawaran'] as String?),
       providerName: (json['nama_penyedia'] ?? 'Penyedia').toString(),
       providerId: (json['penyedia_id'] ?? '').toString(),
+      providerAvatarUrl: AppConfig.resolveMediaUrl(
+        (json['foto_profil_penyedia'] ?? json['foto_profil'] ?? json['foto_url'])
+            ?.toString(),
+      ),
       providerMajor: json['prodi'] as String?,
       skillName: (json['nama_keterampilan'] ?? '').toString(),
       category: (json['kategori'] ?? '').toString(),

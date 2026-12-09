@@ -1,5 +1,9 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
 
+import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+
+import '../../../../core/config/app_config.dart';
 import '../../../../core/di/app_dependencies.dart';
 import '../../data/auth_repository.dart';
 import 'verify_email_page.dart';
@@ -32,6 +36,19 @@ class _LoginPageState extends State<LoginPage> {
   bool _loading = false;
   String _errorMessage =
       'Email atau kata sandi tidak sesuai. Silakan coba lagi.';
+
+  @override
+  void initState() {
+    super.initState();
+    if (!AppConfig.useMockData) {
+      unawaited(
+        http
+            .get(Uri.parse('${AppConfig.apiBaseUrl}/health'))
+            .timeout(const Duration(seconds: 8))
+            .catchError((_) => http.Response('', 200)),
+      );
+    }
+  }
 
   @override
   void dispose() {

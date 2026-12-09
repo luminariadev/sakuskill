@@ -1,3 +1,5 @@
+import '../../../../core/config/app_config.dart';
+
 class BarterAgreementModel {
   const BarterAgreementModel({
     required this.id,
@@ -16,9 +18,22 @@ class BarterAgreementModel {
     required this.statusKode,
     required this.namaPengaju,
     required this.namaPenerima,
+    this.fotoProfilPengaju,
+    this.fotoProfilPenerima,
+    this.tautanBerkasPengaju,
+    this.tautanBerkasPenerima,
+    this.catatanKonfirmasiPengaju,
+    this.catatanKonfirmasiPenerima,
+    this.sudahDiulas = false,
+    this.ratingSaya,
+    this.unreadCount = 0,
+    this.lastMessageText,
+    this.lastMessageSenderId,
+    this.lastMessageAt,
   });
 
   factory BarterAgreementModel.fromJson(Map<String, dynamic> json) {
+    final lastMsg = json['pesan_terakhir'] as Map<String, dynamic>?;
     return BarterAgreementModel(
       id: (json['barter_id'] ?? json['id'] ?? '').toString(),
       listingId: (json['listing_id'] ?? '').toString(),
@@ -38,6 +53,24 @@ class BarterAgreementModel {
       statusKode: (json['status_kode'] ?? 'requested').toString(),
       namaPengaju: (json['nama_pengaju'] ?? '').toString(),
       namaPenerima: (json['nama_penerima'] ?? '').toString(),
+      fotoProfilPengaju:
+          AppConfig.resolveMediaUrl(json['foto_profil_pengaju']?.toString()),
+      fotoProfilPenerima:
+          AppConfig.resolveMediaUrl(json['foto_profil_penerima']?.toString()),
+      tautanBerkasPengaju: json['tautan_berkas_pengaju']?.toString(),
+      tautanBerkasPenerima: json['tautan_berkas_penerima']?.toString(),
+      catatanKonfirmasiPengaju: json['catatan_konfirmasi_pengaju']?.toString(),
+      catatanKonfirmasiPenerima: json['catatan_konfirmasi_penerima']?.toString(),
+      sudahDiulas: json['sudah_diulas'] == true,
+      ratingSaya: (json['rating_saya'] as num?)?.toInt(),
+      unreadCount: (json['unread_count'] as num?)?.toInt() ?? 0,
+      lastMessageText: lastMsg?['isi_pesan']?.toString(),
+      lastMessageSenderId: lastMsg?['sender_id']?.toString(),
+      lastMessageAt: DateTime.tryParse(
+        (lastMsg?['dibuat_pada'] ?? json['diubah_pada'] ?? json['dibuat_pada'])
+                ?.toString() ??
+            '',
+      ),
     );
   }
 
@@ -57,6 +90,25 @@ class BarterAgreementModel {
   final String statusKode;
   final String namaPengaju;
   final String namaPenerima;
+  final String? fotoProfilPengaju;
+  final String? fotoProfilPenerima;
+  final String? tautanBerkasPengaju;
+  final String? tautanBerkasPenerima;
+  final String? catatanKonfirmasiPengaju;
+  final String? catatanKonfirmasiPenerima;
+  final bool sudahDiulas;
+  final int? ratingSaya;
+  final int unreadCount;
+  final String? lastMessageText;
+  final String? lastMessageSenderId;
+  final DateTime? lastMessageAt;
+
+  String? partnerAvatarUrl(String? currentUserId) {
+    final me = (currentUserId ?? '').trim().toLowerCase();
+    return me == pengajuId.trim().toLowerCase()
+        ? fotoProfilPenerima
+        : fotoProfilPengaju;
+  }
 
   bool get isCompleted => statusKode == 'completed' || status == 'Selesai';
   bool get isInProgress => statusKode == 'in_progress' || status == 'Dikerjakan';

@@ -268,7 +268,17 @@ class _BarterProposePageState extends State<BarterProposePage> {
         widget.targetListing == null &&
         !AppConfig.useMockData) {
       _loadedMatches = true;
-      _loadSmartMatches();
+      final cached = AppScope.of(context).discoveryRepository.cachedListings;
+      if (cached.isNotEmpty) {
+        _barterCandidates = cached;
+        final candidates = _filteredCandidates();
+        _selectedMatch =
+            candidates.isNotEmpty ? candidates.first.listing : null;
+        if (_selectedMatch != null) {
+          _selectCandidate(_selectedMatch!);
+        }
+      }
+      _loadSmartMatches(silent: cached.isNotEmpty);
     }
   }
 
@@ -283,8 +293,8 @@ class _BarterProposePageState extends State<BarterProposePage> {
     super.dispose();
   }
 
-  Future<void> _loadSmartMatches() async {
-    setState(() => _loadingMatches = true);
+  Future<void> _loadSmartMatches({bool silent = false}) async {
+    if (!silent) setState(() => _loadingMatches = true);
     try {
       final result = await AppScope.of(context).discoveryRepository.searchNearby(
             const DiscoveryFilter(
@@ -293,25 +303,25 @@ class _BarterProposePageState extends State<BarterProposePage> {
             ),
           );
       if (!mounted) return;
-      final candidates = matchBarterCandidates(
-        candidates: result.listings,
-        needQuery: _matchQueryCtrl.text,
-        offerQuery: _offerQueryCtrl.text,
-        currentUserName: AuthSession.instance.fullName,
-      );
-
+      final prevId = _selectedMatch?.id;
       setState(() {
         _barterCandidates = result.listings;
-        _selectedMatch =
-            candidates.isNotEmpty ? candidates.first.listing : null;
-        if (_selectedMatch != null) {
-          _selectCandidate(_selectedMatch!);
+        final candidates = _filteredCandidates();
+        if (prevId != null && candidates.any((c) => c.listing.id == prevId)) {
+          _selectedMatch =
+              candidates.firstWhere((c) => c.listing.id == prevId).listing;
+        } else {
+          _selectedMatch =
+              candidates.isNotEmpty ? candidates.first.listing : null;
+          if (_selectedMatch != null) {
+            _selectCandidate(_selectedMatch!);
+          }
         }
       });
     } catch (_) {
       // Abaikan jika gagal memuat sementara
     } finally {
-      if (mounted) setState(() => _loadingMatches = false);
+      if (mounted && !silent) setState(() => _loadingMatches = false);
     }
   }
 
@@ -529,7 +539,7 @@ class _BarterProposePageState extends State<BarterProposePage> {
                   key: const Key('barter-match-section'),
                   color: AppColors.barterText,
                 ),
-                for (final match in matches.take(5))
+                for (final match in matches)
                   _MatchCandidateCard(
                     key: ValueKey('match-${match.listing.id}'),
                     match: match,
@@ -679,7 +689,11 @@ class _MatchCandidateCard extends StatelessWidget {
       onTap: onTap,
       child: Row(
         children: [
-          InitialsAvatar(name: listing.providerName, size: 40),
+          InitialsAvatar(
+            name: listing.providerName,
+            photoUrl: listing.providerAvatarUrl,
+            size: 40,
+          ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(

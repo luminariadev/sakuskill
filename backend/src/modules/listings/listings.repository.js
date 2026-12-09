@@ -92,6 +92,11 @@ class ListingsRepository {
         u.nama AS nama_penyedia,
         u.status_verifikasi AS verifikasi_penyedia,
         u.deskripsi_profil AS deskripsi_penyedia,
+        CASE
+          WHEN u.foto_profil IS NOT NULL AND u.foto_profil <> ''
+          THEN CONCAT('/users/', u.user_id, '/avatar?v=', MD5(u.foto_profil))
+          ELSE NULL
+        END AS foto_profil_penyedia,
         s.nama_keterampilan,
         s.kategori,
         COALESCE(ROUND(AVG(r.rating)::numeric, 2), 0.00) AS rata_rata_rating,
@@ -275,6 +280,11 @@ class ListingsRepository {
         ) / 1000.0)::numeric, 2) AS jarak_km,
         u.nama AS nama_penyedia,
         u.status_verifikasi AS verifikasi_penyedia,
+        CASE
+          WHEN u.foto_profil IS NOT NULL AND u.foto_profil <> ''
+          THEN CONCAT('/users/', u.user_id, '/avatar?v=', MD5(u.foto_profil))
+          ELSE NULL
+        END AS foto_profil_penyedia,
         s.nama_keterampilan,
         s.kategori,
         COALESCE(ROUND(AVG(r.rating)::numeric, 2), 0.00) AS rata_rata_rating,

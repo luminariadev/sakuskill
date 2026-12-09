@@ -25,7 +25,9 @@ LatLng _toLatLng(GeoPoint p) => LatLng(p.latitude, p.longitude);
 /// Figma "02 · Explore campus" — peta kampus OpenStreetMap (flutter_map)
 /// dengan lingkaran radius, marker talenta, dan kartu pratinjau.
 class CampusMapPage extends StatefulWidget {
-  const CampusMapPage({super.key});
+  const CampusMapPage({super.key, this.enableTileNetwork = true});
+
+  final bool enableTileNetwork;
 
   @override
   State<CampusMapPage> createState() => _CampusMapPageState();
@@ -34,12 +36,15 @@ class CampusMapPage extends StatefulWidget {
 class _CampusMapPageState extends State<CampusMapPage> {
   final MapController _map = MapController();
   final TextEditingController _search = TextEditingController();
+  final PageController _cardPager = PageController();
   bool _mapReady = false;
   int? _fittedRadius;
+  String? _lastSyncedSelectedId;
 
   @override
   void dispose() {
     _search.dispose();
+    _cardPager.dispose();
     _map.dispose();
     super.dispose();
   }
@@ -63,12 +68,61 @@ class _CampusMapPageState extends State<CampusMapPage> {
     );
   }
 
-  void _focus(ServiceListing listing) {
+  void _focus(
+    ServiceListing listing,
+    List<ServiceListing> visible, {
+    LatLng? markerPoint,
+  }) {
     final controller = DiscoveryScope.read(context);
     controller.selectListing(listing.id);
-    if (_mapReady && listing.location != null) {
-      _map.move(_toLatLng(listing.location!), _map.camera.zoom);
+    _lastSyncedSelectedId = listing.id;
+    final idx = visible.indexWhere((l) => l.id == listing.id);
+    if (idx >= 0 && _cardPager.hasClients) {
+      final currentPage = _cardPager.page?.round();
+      if (currentPage != idx) {
+        _cardPager.animateToPage(
+          idx,
+          duration: SakuMotion.base,
+          curve: SakuMotion.curve,
+        );
+      }
     }
+    final target =
+        markerPoint ?? (listing.location != null ? _toLatLng(listing.location!) : null);
+    if (_mapReady && target != null) {
+      _map.move(target, _map.camera.zoom);
+    }
+  }
+
+  /// Memberi sebaran spiral ringan (~24 m) untuk marker dengan koordinat persis
+  /// sama agar seluruh penyedia jasa di area yang sama terlihat & dapat diketuk.
+  Map<String, LatLng> _spreadPositions(List<ServiceListing> items) {
+    final buckets = <String, List<ServiceListing>>{};
+    for (final l in items) {
+      final p = l.location;
+      if (p == null) continue;
+      final key =
+          '${p.latitude.toStringAsFixed(5)}:${p.longitude.toStringAsFixed(5)}';
+      buckets.putIfAbsent(key, () => []).add(l);
+    }
+    final positions = <String, LatLng>{};
+    for (final group in buckets.values) {
+      if (group.length == 1) {
+        positions[group.first.id] = _toLatLng(group.first.location!);
+        continue;
+      }
+      for (var i = 0; i < group.length; i++) {
+        final base = group[i].location!;
+        final angle = (2 * math.pi * i) / group.length;
+        const meters = 26.0;
+        final dLat = (meters * math.sin(angle)) / 111320;
+        final dLng = (meters * math.cos(angle)) /
+            (111320 * math.cos(base.latitude * math.pi / 180));
+        positions[group[i].id] =
+            LatLng(base.latitude + dLat, base.longitude + dLng);
+      }
+    }
+    return positions;
   }
 
   List<ServiceListing> _visible(DiscoveryController c) {
@@ -90,6 +144,22 @@ class _CampusMapPageState extends State<CampusMapPage> {
     final visible = _visible(controller);
     final selected = controller.selectedListing;
     final origin = _toLatLng(filter.origin);
+    final markerPositions = _spreadPositions(visible);
+
+    if (selected != null && selected.id != _lastSyncedSelectedId) {
+      final idx = visible.indexWhere((l) => l.id == selected.id);
+      if (idx >= 0) {
+        _lastSyncedSelectedId = selected.id;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _cardPager.hasClients) {
+            final current = _cardPager.page?.round();
+            if (current != idx) {
+              _cardPager.jumpToPage(idx);
+            }
+          }
+        });
+      }
+    }
 
     // Sesuaikan zoom saat radius diganti dari tab mana pun.
     if (_mapReady && _fittedRadius != filter.radiusMeters) {
@@ -121,13 +191,14 @@ class _CampusMapPageState extends State<CampusMapPage> {
                 onTap: (_, __) => FocusScope.of(context).unfocus(),
               ),
               children: [
-                TileLayer(
-                  urlTemplate: AppConfig.mapTileUrl,
-                  subdomains: AppConfig.mapTileSubdomains,
-                  retinaMode: RetinaMode.isHighDensity(context),
-                  userAgentPackageName: AppConfig.osmUserAgent,
-                  maxZoom: 19,
-                ),
+                if (widget.enableTileNetwork)
+                  TileLayer(
+                    urlTemplate: AppConfig.mapTileUrl,
+                    subdomains: AppConfig.mapTileSubdomains,
+                    retinaMode: false,
+                    userAgentPackageName: AppConfig.osmUserAgent,
+                    maxZoom: 19,
+                  ),
                 CircleLayer(
                   circles: [
                     CircleMarker(
@@ -157,26 +228,35 @@ class _CampusMapPageState extends State<CampusMapPage> {
                     for (final l in visible)
                       if (l.id != selected?.id)
                         Marker(
-                          point: _toLatLng(l.location!),
+                          point: markerPositions[l.id] ?? _toLatLng(l.location!),
                           width: talentMarkerSize.width,
                           height: talentMarkerSize.height,
                           child: TalentMarker(
                             listing: l,
                             selected: false,
-                            onTap: () => _focus(l),
+                            onTap: () => _focus(
+                              l,
+                              visible,
+                              markerPoint: markerPositions[l.id],
+                            ),
                           ),
                         ),
                     if (selected != null &&
                         visible.any((l) => l.id == selected.id) &&
                         selected.location != null)
                       Marker(
-                        point: _toLatLng(selected.location!),
+                        point: markerPositions[selected.id] ??
+                            _toLatLng(selected.location!),
                         width: talentMarkerSize.width,
                         height: talentMarkerSize.height,
                         child: TalentMarker(
                           listing: selected,
                           selected: true,
-                          onTap: () => _focus(selected),
+                          onTap: () => _focus(
+                            selected,
+                            visible,
+                            markerPoint: markerPositions[selected.id],
+                          ),
                         ),
                       ),
                   ],
@@ -215,8 +295,8 @@ class _CampusMapPageState extends State<CampusMapPage> {
                   children: [
                     SakuGlassContainer(
                       radius: 999,
-                      blur: 16,
-                      tint: AppColors.glassFill,
+                      blur: 0,
+                      tint: Colors.white.withValues(alpha: 0.94),
                       borderColor: AppColors.glassBorder,
                       boxShadow: AppShadows.card,
                       child: SizedBox(
@@ -356,17 +436,108 @@ class _CampusMapPageState extends State<CampusMapPage> {
     List<ServiceListing> visible,
     ServiceListing? selected,
   ) {
-    if (selected != null && visible.any((l) => l.id == selected.id)) {
-      return TalentPreviewCard(
-        key: ValueKey('preview-${selected.id}'),
-        listing: selected,
-        onOpenDetail: () => Navigator.of(context).pushNamed(
-          AppRoutes.serviceDetail,
-          arguments: selected,
-        ),
+    if (visible.isNotEmpty) {
+      final selectedIdx = selected != null
+          ? visible.indexWhere((l) => l.id == selected.id).clamp(0, visible.length - 1)
+          : 0;
+      final radiusText = compactDistance(controller.filter.radiusMeters.toDouble());
+
+      return Column(
+        key: ValueKey('deck-${visible.length}-${controller.filter.kind}'),
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.94),
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: AppColors.glassBorder),
+                boxShadow: AppShadows.card,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    visible.length > 1
+                        ? '${selectedIdx + 1} dari ${visible.length} di radius $radiusText · Geser'
+                        : '1 ditemukan di radius $radiusText',
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  if (visible.length > 1) ...[
+                    const SizedBox(width: 6),
+                    InkWell(
+                      key: const Key('map-prev-card'),
+                      onTap: selectedIdx > 0
+                          ? () => _focus(visible[selectedIdx - 1], visible)
+                          : null,
+                      child: Icon(
+                        Icons.chevron_left_rounded,
+                        size: 18,
+                        color: selectedIdx > 0
+                            ? AppColors.primary
+                            : AppColors.textMuted,
+                      ),
+                    ),
+                    InkWell(
+                      key: const Key('map-next-card'),
+                      onTap: selectedIdx < visible.length - 1
+                          ? () => _focus(visible[selectedIdx + 1], visible)
+                          : null,
+                      child: Icon(
+                        Icons.chevron_right_rounded,
+                        size: 18,
+                        color: selectedIdx < visible.length - 1
+                            ? AppColors.primary
+                            : AppColors.textMuted,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          SizedBox(
+            height: 220,
+            child: PageView.builder(
+              controller: _cardPager,
+              itemCount: visible.length,
+              onPageChanged: (idx) {
+                if (idx >= 0 && idx < visible.length) {
+                  final item = visible[idx];
+                  _lastSyncedSelectedId = item.id;
+                  DiscoveryScope.read(context).selectListing(item.id);
+                }
+              },
+              itemBuilder: (_, idx) {
+                final item = visible[idx];
+                return Align(
+                  alignment: Alignment.bottomCenter,
+                  child: TalentPreviewCard(
+                    key: ValueKey('preview-${item.id}'),
+                    listing: item,
+                    onOpenDetail: () => Navigator.of(context).pushNamed(
+                      AppRoutes.serviceDetail,
+                      arguments: item,
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
       );
     }
     if (!controller.isLoading && visible.isEmpty) {
+      final msg = controller.filter.kind == ListingKind.request
+          ? 'Belum ada permintaan kebutuhan di radius ini. Ketuk "Talenta Penyedia Jasa" atau perbesar radius.'
+          : 'Tidak ada talenta di radius ini. Coba perbesar radius.';
       return Container(
         key: const ValueKey('empty'),
         width: double.infinity,
@@ -376,10 +547,10 @@ class _CampusMapPageState extends State<CampusMapPage> {
           borderRadius: AppRadius.cardBr,
           boxShadow: AppShadows.flat,
         ),
-        child: const Text(
-          'Tidak ada talenta di radius ini. Coba perbesar radius.',
+        child: Text(
+          msg,
           textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+          style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
         ),
       );
     }

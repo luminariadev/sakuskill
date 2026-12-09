@@ -201,6 +201,19 @@ class BarterController {
       return next(error);
     }
   }
+
+  async markRead(req, res, next) {
+    try {
+      const result = await barterService.markRead(req.validated.params.id, req.user);
+      return sendSuccess(res, {
+        statusCode: 200,
+        message: 'Pesan barter ditandai sudah dibaca.',
+        data: result,
+      });
+    } catch (error) {
+      return next(error);
+    }
+  }
 }
 
 module.exports = new BarterController();

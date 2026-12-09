@@ -1,6 +1,7 @@
 const ordersRepository = require('./orders.repository');
 const paymentsRepository = require('../payments/payments.repository');
 const AppError = require('../../utils/AppError');
+const { markThreadRead } = require('../../utils/chatReads');
 
 const ORDER_STATUS_MAP = {
   requested: 'Diajukan',
@@ -51,10 +52,20 @@ class OrdersService {
   buildOpponent(order, viewerUserId) {
     if (!order || !viewerUserId) return null;
     if (order.penyedia_id === viewerUserId) {
-      return { user_id: order.pelanggan_id, nama: order.nama_pelanggan, peran: 'Pelanggan' };
+      return {
+        user_id: order.pelanggan_id,
+        nama: order.nama_pelanggan,
+        peran: 'Pelanggan',
+        foto_profil: order.foto_profil_pelanggan || null,
+      };
     }
     if (order.pelanggan_id === viewerUserId) {
-      return { user_id: order.penyedia_id, nama: order.nama_penyedia, peran: 'Penyedia Jasa' };
+      return {
+        user_id: order.penyedia_id,
+        nama: order.nama_penyedia,
+        peran: 'Penyedia Jasa',
+        foto_profil: order.foto_profil_penyedia || null,
+      };
     }
     return null;
   }
@@ -362,7 +373,11 @@ class OrdersService {
       throw new AppError('Data order tidak ditemukan.', 404, 'ORDER_NOT_FOUND');
     }
     this.assertParticipant(order, user);
-    return ordersRepository.findMessagesByOrderId(orderId);
+    const [messages] = await Promise.all([
+      ordersRepository.findMessagesByOrderId(orderId),
+      markThreadRead(user.user_id, 'order', orderId).catch(() => {}),
+    ]);
+    return messages;
   }
 
   async sendOrderMessage(orderId, user, payload) {
@@ -372,11 +387,23 @@ class OrdersService {
     }
     this.assertParticipant(order, user);
 
-    return ordersRepository.createMessage({
+    const created = await ordersRepository.createMessage({
       orderId,
       senderId: user.user_id,
       isiPesan: payload.isi_pesan.trim(),
     });
+    await markThreadRead(user.user_id, 'order', orderId).catch(() => {});
+    return created;
+  }
+
+  async markOrderRead(orderId, user) {
+    const order = await ordersRepository.findById(orderId);
+    if (!order) {
+      throw new AppError('Data order tidak ditemukan.', 404, 'ORDER_NOT_FOUND');
+    }
+    this.assertParticipant(order, user);
+    await markThreadRead(user.user_id, 'order', orderId);
+    return { read: true };
   }
 
   async requestTimeExtension(orderId, user, payload) {

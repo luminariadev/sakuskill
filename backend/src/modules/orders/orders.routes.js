@@ -74,6 +74,10 @@ router.post('/:id/messages', validateRequest(createOrderMessageSchema), (req, re
   ordersController.sendMessage(req, res, next)
 );
 
+router.post('/:id/read', validateRequest(orderIdParamSchema), (req, res, next) =>
+  ordersController.markRead(req, res, next)
+);
+
 router.post('/:id/time-extensions', validateRequest(requestTimeExtensionSchema), (req, res, next) =>
   ordersController.requestTimeExtension(req, res, next)
 );

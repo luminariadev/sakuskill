@@ -31,6 +31,8 @@ abstract class EscrowRepository {
     Map<String, Object?>? lampiran,
   });
 
+  Future<EscrowActionResult<void>> markOrderMessagesRead(String orderId);
+
   Future<EscrowActionResult<EscrowOrderModel>> createOrder({
     required String listingId,
     required String deskripsiKebutuhan,

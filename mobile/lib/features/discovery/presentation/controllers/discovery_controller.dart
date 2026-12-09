@@ -36,7 +36,7 @@ class DiscoveryController extends ChangeNotifier {
 
   void _onCatalogChanged() {
     if (_disposed || _status == DiscoveryStatus.initial) return;
-    _load();
+    _load(forceRefresh: true);
   }
 
   final SearchNearbyServices _searchNearby;
@@ -74,15 +74,16 @@ class DiscoveryController extends ChangeNotifier {
 
   Future<void> init() async {
     if (_status != DiscoveryStatus.initial) return;
-    try {
-      _categories = await _getCategories();
-    } catch (_) {
-      _categories = const [];
-    }
-    await _load();
+    await Future.wait([
+      _getCategories()
+          .then((cats) => _categories = cats)
+          .catchError((_) => _categories = const []),
+      _load(),
+    ]);
   }
 
-  Future<void> refresh({bool silent = false}) => _load(silent: silent);
+  Future<void> refresh({bool silent = false}) =>
+      _load(silent: silent, forceRefresh: true);
 
   void setQuery(String query) {
     if (query == _filter.query) return;
@@ -131,19 +132,24 @@ class DiscoveryController extends ChangeNotifier {
 
   void _applyFilter(DiscoveryFilter next) {
     _filter = next;
-    _load();
+    // Saring langsung dari cache jika tersedia sehingga tombol filter terasa 0ms.
+    _load(silent: true, forceRefresh: false);
   }
 
-  Future<void> _load({bool silent = false}) async {
+  Future<void> _load({
+    bool silent = false,
+    bool forceRefresh = false,
+  }) async {
     final requestId = ++_requestId;
-    if (!(silent && _listings.isNotEmpty)) {
+    if (!(silent && (_status == DiscoveryStatus.success || _listings.isNotEmpty))) {
       _status = DiscoveryStatus.loading;
       _errorMessage = null;
       _notify();
     }
 
     try {
-      final result = await _searchNearby(_filter);
+      final result =
+          await _searchNearby(_filter, forceRefresh: forceRefresh);
       if (requestId != _requestId) return; // respons usang, abaikan
       final myId = AppConfig.useMockData
           ? null

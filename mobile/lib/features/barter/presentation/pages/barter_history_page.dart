@@ -314,6 +314,7 @@ class _LiveBarterHistoryCard extends StatelessWidget {
             subtitle: 'Tenggat ${formatDateId(barter.tenggatPekerjaan)}',
             leading: InitialsAvatar(
               name: partnerName.isEmpty ? 'Mitra' : partnerName,
+              photoUrl: barter.partnerAvatarUrl(myId),
               size: 40,
             ),
           ),

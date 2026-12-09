@@ -54,6 +54,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   late MainTab _tab = widget.initialTab;
   late final Set<MainTab> _visited = {widget.initialTab};
   DiscoveryController? _discovery;
+  DateTime? _lastTabSyncAt;
 
   @override
   void initState() {
@@ -64,7 +65,18 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _discovery ??= AppScope.of(context).createDiscoveryController()..init();
+    if (_discovery == null) {
+      final deps = AppScope.of(context);
+      _discovery = deps.createDiscoveryController()..init();
+      if (!AppConfig.useMockData) {
+        unawaited(
+          Future<void>.delayed(const Duration(milliseconds: 350), () async {
+            if (!mounted) return;
+            await InboxPage.preload(deps);
+          }),
+        );
+      }
+    }
   }
 
   @override
@@ -94,17 +106,21 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       _visited.add(tab);
     });
     if (!AppConfig.useMockData) {
-      Future.delayed(const Duration(milliseconds: 240), () {
-        if (!mounted) return;
+      final now = DateTime.now();
+      final shouldSyncFinance = _lastTabSyncAt == null ||
+          now.difference(_lastTabSyncAt!) > const Duration(seconds: 12);
+      if (shouldSyncFinance) {
+        _lastTabSyncAt = now;
         unawaited(
           AccountFinanceStore.instance.refreshLive(
             escrowRepository: AppScope.of(context).escrowRepository,
           ),
         );
-        if (tab == MainTab.home || tab == MainTab.explore) {
-          unawaited(_discovery?.refresh(silent: true));
-        }
-      });
+      }
+      if ((tab == MainTab.home || tab == MainTab.explore) &&
+          (_discovery?.listings.isEmpty ?? true)) {
+        unawaited(_discovery?.refresh(silent: true));
+      }
     }
   }
 
@@ -122,36 +138,17 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    final reduced = SakuMotion.reduced(context);
-    final tabDuration =
-        reduced ? Duration.zero : const Duration(milliseconds: 220);
-
     return DiscoveryScope(
       controller: _discovery!,
       child: Scaffold(
         extendBody: true,
-        body: Stack(
-          fit: StackFit.expand,
+        body: IndexedStack(
+          index: _tab.index,
           children: [
             for (final tab in MainTab.values)
               TickerMode(
                 enabled: tab == _tab,
-                child: IgnorePointer(
-                  ignoring: tab != _tab,
-                  child: AnimatedOpacity(
-                    opacity: tab == _tab ? 1.0 : 0.0,
-                    duration: tabDuration,
-                    curve: Curves.easeOutCubic,
-                    child: AnimatedSlide(
-                      offset: tab == _tab || reduced
-                          ? Offset.zero
-                          : const Offset(0, 0.015),
-                      duration: tabDuration,
-                      curve: Curves.easeOutCubic,
-                      child: _page(tab),
-                    ),
-                  ),
-                ),
+                child: _page(tab),
               ),
           ],
         ),

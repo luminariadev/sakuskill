@@ -144,11 +144,12 @@ class _OrderDonePageState extends State<OrderDonePage> {
           ),
         ),
         SakuCard(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(22),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.center,
             spacing: 14,
             children: [
-              const Align(alignment: Alignment.centerLeft, child: SuccessBadge()),
+              const Center(child: SuccessBadge()),
               const Text(
                 'Pesanan Telah Selesai!',
                 textAlign: TextAlign.center,
@@ -176,6 +177,35 @@ class _OrderDonePageState extends State<OrderDonePage> {
                   color: AppColors.textSecondary,
                 ),
               ),
+              if (currentOrder?.tautanBerkas != null &&
+                  currentOrder!.tautanBerkas!.trim().isNotEmpty)
+                InfoBox(
+                  tone: SakuTone.escrow,
+                  padding: const EdgeInsets.all(10),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 4,
+                    children: [
+                      const Text(
+                        'Tautan Hasil Kerja Terlampir:',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.escrowText,
+                        ),
+                      ),
+                      Text(
+                        currentOrder.tautanBerkas!.trim(),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.mono.copyWith(
+                          fontSize: 11,
+                          color: AppColors.escrow,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
             ],
           ),
         ),

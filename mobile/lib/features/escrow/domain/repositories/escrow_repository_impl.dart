@@ -108,6 +108,16 @@ class EscrowRepositoryImpl implements EscrowRepository {
   }
 
   @override
+  Future<EscrowActionResult<void>> markOrderMessagesRead(String orderId) {
+    return _runWithFallback(
+      actionName: 'markOrderMessagesRead',
+      isWrite: false,
+      remoteCall: () => _remote.markMessagesRead(orderId),
+      fallbackCall: () {},
+    );
+  }
+
+  @override
   Future<EscrowActionResult<EscrowOrderModel>> createOrder({
     required String listingId,
     required String deskripsiKebutuhan,

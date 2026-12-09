@@ -606,4 +606,16 @@ class EscrowRemoteDataSource {
     final body = _parseResponse(response, uri);
     return body['data'] as JsonMap;
   }
+
+  /// POST /api/v1/orders/:id/read
+  Future<void> markMessagesRead(String orderId) async {
+    try {
+      final uri = Uri.parse('$_baseUrl/orders/$orderId/read');
+      await _client
+          .post(uri, headers: await _headers())
+          .timeout(AppConfig.networkTimeout);
+    } catch (_) {
+      // Best-effort read receipt; ignore transient offline errors.
+    }
+  }
 }

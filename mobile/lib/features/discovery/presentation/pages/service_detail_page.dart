@@ -127,6 +127,7 @@ class ServiceDetailPage extends StatelessWidget {
                 children: [
                   InitialsAvatar(
                     name: listing.providerName,
+                    photoUrl: listing.providerAvatarUrl,
                     size: 44,
                   ),
                   const SizedBox(width: 12),

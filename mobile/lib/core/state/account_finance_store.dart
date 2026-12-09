@@ -185,36 +185,45 @@ class AccountFinanceStore extends ChangeNotifier {
   }
 
   /// Menyegarkan saldo, escrow, dan jumlah layanan aktif langsung dari backend.
-  Future<void> refreshLive({required EscrowRepository escrowRepository}) async {
+  Future<void> refreshLive({
+    required EscrowRepository escrowRepository,
+    http.Client? client,
+  }) async {
     if (_useMock || _refreshing) return;
     final token = AuthSession.instance.accessToken;
+    final uid = AuthSession.instance.userId;
     if (token == null || token.isEmpty) return;
 
     _refreshing = true;
     notifyListeners();
     try {
       final results = await Future.wait([
-        escrowRepository.fetchMyOrders(peran: 'pelanggan'),
-        escrowRepository.fetchMyOrders(peran: 'penyedia'),
-        _fetchMyListingsCount(token),
+        escrowRepository.fetchMyOrders(peran: ''),
+        _fetchMyListingsCount(token, client: client),
         escrowRepository.fetchWalletSummary(),
-        _syncUserProfile(token),
+        _syncUserProfile(token, client: client),
       ]);
 
-      final custRes = results[0] as EscrowActionResult<List<EscrowOrderModel>>;
-      final provRes = results[1] as EscrowActionResult<List<EscrowOrderModel>>;
-      final serviceCount = results[2] as int?;
-      final walletRes = results[3] as EscrowActionResult<WalletSummaryModel>;
+      final allRes = results[0] as EscrowActionResult<List<EscrowOrderModel>>;
+      final serviceCount = results[1] as int?;
+      final walletRes = results[2] as EscrowActionResult<WalletSummaryModel>;
 
       if (serviceCount != null) {
         _myServiceCount = serviceCount;
       }
 
-      if (!custRes.isFallback && !provRes.isFallback) {
+      if (!allRes.isFallback) {
+        final normUid = (uid ?? '').trim().toLowerCase();
+        final custOrders = allRes.data
+            .where((o) => (o.pelangganId ?? '').trim().toLowerCase() == normUid)
+            .toList(growable: false);
+        final provOrders = allRes.data
+            .where((o) => (o.penyediaId ?? '').trim().toLowerCase() == normUid)
+            .toList(growable: false);
         syncFromOrders(
-          providerOrders: provRes.data,
-          customerOrders: custRes.data,
-          userId: AuthSession.instance.userId,
+          providerOrders: provOrders,
+          customerOrders: custOrders,
+          userId: uid,
         );
       }
 
@@ -292,17 +301,14 @@ class AccountFinanceStore extends ChangeNotifier {
     }
   }
 
-  Future<int?> _fetchMyListingsCount(String token) async {
+  Future<int?> _fetchMyListingsCount(String token, {http.Client? client}) async {
     try {
       final uri = Uri.parse('${AppConfig.apiBaseUrl}/listings/me');
-      final res = await http
-          .get(
-            uri,
-            headers: {
-              'Authorization': 'Bearer $token',
-              'Accept': 'application/json',
-            },
-          )
+      final headers = {
+        'Authorization': 'Bearer $token',
+        'Accept': 'application/json',
+      };
+      final res = await (client != null ? client.get(uri, headers: headers) : http.get(uri, headers: headers))
           .timeout(AppConfig.networkTimeout);
       if (res.statusCode == 200) {
         final decoded = jsonDecode(res.body);
@@ -313,17 +319,14 @@ class AccountFinanceStore extends ChangeNotifier {
     return null;
   }
 
-  Future<void> _syncUserProfile(String token) async {
+  Future<void> _syncUserProfile(String token, {http.Client? client}) async {
     try {
       final uri = Uri.parse('${AppConfig.apiBaseUrl}/users/me');
-      final res = await http
-          .get(
-            uri,
-            headers: {
-              'Authorization': 'Bearer $token',
-              'Accept': 'application/json',
-            },
-          )
+      final headers = {
+        'Authorization': 'Bearer $token',
+        'Accept': 'application/json',
+      };
+      final res = await (client != null ? client.get(uri, headers: headers) : http.get(uri, headers: headers))
           .timeout(AppConfig.networkTimeout);
       if (res.statusCode == 200) {
         final decoded = jsonDecode(utf8.decode(res.bodyBytes));

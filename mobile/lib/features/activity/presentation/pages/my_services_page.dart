@@ -2,10 +2,10 @@ import 'dart:convert';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 
 import '../../../../core/config/app_config.dart';
 import '../../../../core/demo/demo_data.dart';
+import '../../../../core/di/app_dependencies.dart';
 import '../../../../core/motion/saku_motion.dart';
 import '../../../../core/state/account_finance_store.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -65,8 +65,13 @@ class MyServicesPage extends StatefulWidget {
 }
 
 class _MyServicesPageState extends State<MyServicesPage> {
+  static String? _cachedUserId;
+  static String? _cachedToken;
+  static List<_ServiceItem>? _cachedItems;
+
   List<_ServiceItem> _items = [];
   bool _loading = false;
+  bool _initialized = false;
   int _tab = 0; // 0 Semua · 1 Aktif · 2 Nonaktif
 
   static const _categories = [
@@ -83,12 +88,28 @@ class _MyServicesPageState extends State<MyServicesPage> {
   ];
 
   @override
-  void initState() {
-    super.initState();
-    _loadServices();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_initialized) return;
+    _initialized = true;
+    final uid = AuthSession.instance.userId;
+    final token = AuthSession.instance.accessToken;
+    if (!AppConfig.useMockData &&
+        uid != null &&
+        uid == _cachedUserId &&
+        token == _cachedToken &&
+        _cachedItems != null) {
+      _items = List<_ServiceItem>.from(_cachedItems!);
+      _loadServices(silent: true);
+    } else {
+      _loadServices(
+        silent: !AppConfig.useMockData &&
+            AccountFinanceStore.instance.myServiceCount == 0,
+      );
+    }
   }
 
-  Future<void> _loadServices() async {
+  Future<void> _loadServices({bool silent = false}) async {
     if (AppConfig.useMockData) {
       if (mounted) {
         setState(() {
@@ -117,12 +138,14 @@ class _MyServicesPageState extends State<MyServicesPage> {
     }
 
     final token = AuthSession.instance.accessToken;
+    final uid = AuthSession.instance.userId;
     if (token == null || token.isEmpty) return;
 
-    if (mounted) setState(() => _loading = true);
+    if (!silent && mounted) setState(() => _loading = true);
     try {
+      final client = AppScope.of(context).api.httpClient;
       final uri = Uri.parse('${AppConfig.apiBaseUrl}/listings/me');
-      final res = await http
+      final res = await client
           .get(
             uri,
             headers: {
@@ -161,13 +184,16 @@ class _MyServicesPageState extends State<MyServicesPage> {
           );
         }).toList();
 
+        _cachedUserId = uid;
+        _cachedToken = token;
+        _cachedItems = parsed;
         setState(() => _items = parsed);
         AccountFinanceStore.instance.setMyServiceCount(parsed.length);
       }
     } catch (_) {
       // Pertahankan state terakhir jika offline
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (!silent && mounted) setState(() => _loading = false);
     }
   }
 
@@ -180,9 +206,10 @@ class _MyServicesPageState extends State<MyServicesPage> {
       final token = AuthSession.instance.accessToken;
       if (token != null) {
         try {
+          final client = AppScope.of(context).api.httpClient;
           final uri =
               Uri.parse('${AppConfig.apiBaseUrl}/listings/${item.id}/status');
-          await http
+          await client
               .patch(
                 uri,
                 headers: {
@@ -462,13 +489,15 @@ class _MyServicesPageState extends State<MyServicesPage> {
                                       'Authorization': 'Bearer $token',
                                     };
 
+                                    final client =
+                                        AppScope.of(context).api.httpClient;
                                     final res = isEdit && existing.isRemote
-                                        ? await http
+                                        ? await client
                                             .put(uri,
                                                 headers: headers,
                                                 body: jsonEncode(bodyPayload))
                                             .timeout(AppConfig.networkTimeout)
-                                        : await http
+                                        : await client
                                             .post(uri,
                                                 headers: headers,
                                                 body: jsonEncode(bodyPayload))

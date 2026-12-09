@@ -157,16 +157,38 @@ class PaymentsRepository {
    */
   async resetDeadlineOnPaymentSuccess(orderId, queryable = db) {
     await queryable.query(
-      `UPDATE orders
-       SET tenggat_pekerjaan = GREATEST(
-             tenggat_pekerjaan,
-             NOW() + (tenggat_pekerjaan - dibuat_pada)
-           ),
+      `WITH baseline AS (
+         SELECT
+           o.order_id,
+           o.tenggat_pekerjaan,
+           COALESCE(
+             (SELECT p.dibuat_pada FROM order_proposals p WHERE p.order_id = o.order_id ORDER BY p.dibuat_pada DESC LIMIT 1),
+             o.dibuat_pada
+           ) AS dur_start
+         FROM orders o
+         WHERE o.order_id = $1
+       ),
+       computed AS (
+         SELECT
+           order_id,
+           GREATEST(
+             1,
+             ROUND(EXTRACT(EPOCH FROM (tenggat_pekerjaan - dur_start)) / 86400.0)::int
+           ) AS agreed_days,
+           EXTRACT(EPOCH FROM (tenggat_pekerjaan - dur_start)) AS raw_seconds
+         FROM baseline
+         WHERE tenggat_pekerjaan > dur_start
+           AND tenggat_pekerjaan > NOW() - INTERVAL '14 days'
+       )
+       UPDATE orders o
+       SET tenggat_pekerjaan = CASE
+             WHEN c.raw_seconds >= 43200 THEN NOW() + (c.agreed_days * INTERVAL '1 day')
+             ELSE NOW() + (c.raw_seconds * INTERVAL '1 second')
+           END,
            diubah_pada = NOW()
-       WHERE order_id = $1
-         AND status_kode = 'accepted'
-         AND tenggat_pekerjaan > dibuat_pada
-         AND tenggat_pekerjaan > NOW() - INTERVAL '14 days'`,
+       FROM computed c
+       WHERE o.order_id = c.order_id
+         AND o.status_kode = 'accepted'`,
       [orderId]
     );
   }
@@ -197,11 +219,33 @@ class PaymentsRepository {
     try {
       await client.query('BEGIN');
 
+      const { rows: lockedOrders } = await client.query(
+        'SELECT status_kode FROM orders WHERE order_id = $1 FOR UPDATE',
+        [order.order_id]
+      );
+      if (!lockedOrders[0] || lockedOrders[0].status_kode !== 'accepted') {
+        const err = new Error('Status pesanan sudah berubah dan tidak menunggu pembayaran.');
+        err.code = 'INVALID_ORDER_STATE_FOR_PAYMENT';
+        err.statusCode = 400;
+        throw err;
+      }
+
       const { rows: existingPay } = await client.query(
         'SELECT payment_id, status_kode FROM payments WHERE order_id = $1 FOR UPDATE',
         [order.order_id]
       );
       if (existingPay[0] && existingPay[0].status_kode === 'success') {
+        const err = new Error('Pesanan ini sudah berhasil dibayar sebelumnya.');
+        err.code = 'PAYMENT_ALREADY_SUCCESS';
+        err.statusCode = 409;
+        throw err;
+      }
+
+      const { rows: existingDebit } = await client.query(
+        'SELECT 1 FROM wallet_mutations WHERE referensi = $1 LIMIT 1',
+        [`DEBIT-${order.order_id}`]
+      );
+      if (existingDebit.length > 0) {
         const err = new Error('Pesanan ini sudah berhasil dibayar sebelumnya.');
         err.code = 'PAYMENT_ALREADY_SUCCESS';
         err.statusCode = 409;

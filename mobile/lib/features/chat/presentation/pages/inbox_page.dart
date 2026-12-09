@@ -26,6 +26,80 @@ import '../../../escrow/data/models/escrow_order_model.dart';
 class InboxPage extends StatefulWidget {
   const InboxPage({super.key});
 
+  static String? _cachedUserId;
+  static String? _cachedToken;
+  static List<EscrowOrderModel> _cachedOrders = const [];
+  static List<BarterAgreementModel> _cachedBarters = const [];
+  static DateTime? _cachedAt;
+
+  static List<EscrowOrderModel> cachedOrdersFor(String? userId, String? token) {
+    if (userId != null &&
+        token != null &&
+        userId == _cachedUserId &&
+        token == _cachedToken) {
+      return _cachedOrders;
+    }
+    return const [];
+  }
+
+  static List<BarterAgreementModel> cachedBartersFor(
+    String? userId,
+    String? token,
+  ) {
+    if (userId != null &&
+        token != null &&
+        userId == _cachedUserId &&
+        token == _cachedToken) {
+      return _cachedBarters;
+    }
+    return const [];
+  }
+
+  static void updateCache({
+    required String? userId,
+    required String? token,
+    required List<EscrowOrderModel> orders,
+    required List<BarterAgreementModel> barters,
+  }) {
+    if (userId == null || token == null) return;
+    _cachedUserId = userId;
+    _cachedToken = token;
+    _cachedOrders = orders;
+    _cachedBarters = barters;
+    _cachedAt = DateTime.now();
+  }
+
+  static Future<void> preload(AppDependencies deps) async {
+    if (AppConfig.useMockData) return;
+    final token = AuthSession.instance.accessToken;
+    final uid = AuthSession.instance.userId;
+    if (token == null || token.isEmpty || uid == null || uid.isEmpty) return;
+    if (uid == _cachedUserId &&
+        token == _cachedToken &&
+        _cachedAt != null &&
+        DateTime.now().difference(_cachedAt!) < const Duration(seconds: 20)) {
+      return;
+    }
+    try {
+      final results = await Future.wait([
+        deps.escrowRepository.fetchMyOrders(peran: ''),
+        deps.barterDataSource
+            .listMyBarters()
+            .catchError((_) => const <BarterAgreementModel>[]),
+      ]);
+      final ordRes = results[0] as dynamic;
+      final barters = results[1] as List<BarterAgreementModel>;
+      if (!ordRes.isFallback) {
+        updateCache(
+          userId: uid,
+          token: token,
+          orders: (ordRes.data as List<EscrowOrderModel>),
+          barters: barters,
+        );
+      }
+    } catch (_) {}
+  }
+
   @override
   State<InboxPage> createState() => _InboxPageState();
 }
@@ -38,6 +112,7 @@ class _InboxPageState extends State<InboxPage> {
   final Map<String, String> _lastMessageByOrder = {};
   final Map<String, int> _messageCountByBarter = {};
   final Map<String, String> _lastMessageByBarter = {};
+  final Set<String> _readLocally = {};
   bool _loading = false;
   bool _initialized = false;
   Timer? _pollTimer;
@@ -47,11 +122,77 @@ class _InboxPageState extends State<InboxPage> {
     super.didChangeDependencies();
     if (_initialized) return;
     _initialized = true;
-    _loadConversations();
+    final uid = AuthSession.instance.userId;
+    final token = AuthSession.instance.accessToken;
+    final cachedOrders = InboxPage.cachedOrdersFor(uid, token);
+    final cachedBarters = InboxPage.cachedBartersFor(uid, token);
+    if (cachedOrders.isNotEmpty || cachedBarters.isNotEmpty) {
+      _applyLoadedData(cachedOrders, cachedBarters, updateState: false);
+      _loadConversations(silent: true);
+    } else {
+      _loadConversations();
+    }
     _pollTimer = Timer.periodic(
-      const Duration(seconds: 5),
-      (_) => _loadConversations(silent: true),
+      const Duration(seconds: 20),
+      (_) {
+        if (!mounted || !TickerMode.of(context)) return;
+        _loadConversations(silent: true);
+      },
     );
+  }
+
+  void _applyLoadedData(
+    List<EscrowOrderModel> orders,
+    List<BarterAgreementModel> barters, {
+    bool updateState = true,
+  }) {
+    final seen = <String>{};
+    final combined = <EscrowOrderModel>[];
+    for (final order in orders) {
+      if (seen.add(order.orderId)) {
+        combined.add(order);
+      }
+    }
+    combined.sort((a, b) {
+      final da = a.lastMessageAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+      final db = b.lastMessageAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+      return db.compareTo(da);
+    });
+
+    void assign() {
+      _liveOrders = combined;
+      _liveBarters = barters;
+      for (final o in combined) {
+        final key = 'order:${o.orderId}';
+        if (o.unreadCount == 0) {
+          _readLocally.remove(key);
+        }
+        _messageCountByOrder[o.orderId] =
+            _readLocally.contains(key) ? 0 : o.unreadCount;
+        final lastText = (o.lastMessageText ?? '').trim();
+        if (lastText.isNotEmpty) {
+          _lastMessageByOrder[o.orderId] = lastText;
+        }
+      }
+      for (final b in barters) {
+        final key = 'barter:${b.id}';
+        if (b.unreadCount == 0) {
+          _readLocally.remove(key);
+        }
+        _messageCountByBarter[b.id] =
+            _readLocally.contains(key) ? 0 : b.unreadCount;
+        final lastText = (b.lastMessageText ?? '').trim();
+        if (lastText.isNotEmpty) {
+          _lastMessageByBarter[b.id] = lastText;
+        }
+      }
+    }
+
+    if (updateState && mounted) {
+      setState(assign);
+    } else {
+      assign();
+    }
   }
 
   @override
@@ -60,85 +201,58 @@ class _InboxPageState extends State<InboxPage> {
     super.dispose();
   }
 
+  void _markOpenedLocally(
+    List<String> orderIds, {
+    String? barterId,
+  }) {
+    if (!mounted) return;
+    final deps = AppScope.of(context);
+    setState(() {
+      for (final id in orderIds) {
+        _readLocally.add('order:$id');
+        _messageCountByOrder[id] = 0;
+        unawaited(deps.escrowRepository.markOrderMessagesRead(id));
+      }
+      if (barterId != null && barterId.isNotEmpty) {
+        _readLocally.add('barter:$barterId');
+        _messageCountByBarter[barterId] = 0;
+        unawaited(deps.barterDataSource.markMessagesRead(barterId));
+      }
+    });
+  }
+
   Future<void> _loadConversations({bool silent = false}) async {
     if (AppConfig.useMockData) return;
     final token = AuthSession.instance.accessToken;
+    final uid = AuthSession.instance.userId;
     if (token == null || token.isEmpty) return;
 
-    if (!silent && mounted) setState(() => _loading = true);
+    if (!silent && mounted && _liveOrders.isEmpty && _liveBarters.isEmpty) {
+      setState(() => _loading = true);
+    }
     try {
       final deps = AppScope.of(context);
       final repo = deps.escrowRepository;
       final results = await Future.wait([
-        repo.fetchMyOrders(peran: 'pelanggan'),
-        repo.fetchMyOrders(peran: 'penyedia'),
+        repo.fetchMyOrders(peran: ''),
         deps.barterDataSource
             .listMyBarters()
             .catchError((_) => const <BarterAgreementModel>[]),
       ]);
 
-      final custRes = results[0] as dynamic;
-      final provRes = results[1] as dynamic;
-      final barters = results[2] as List<BarterAgreementModel>;
+      final ordRes = results[0] as dynamic;
+      final barters = results[1] as List<BarterAgreementModel>;
       if (!mounted) return;
 
-      if (!custRes.isFallback && !provRes.isFallback) {
-        final seen = <String>{};
-        final combined = <EscrowOrderModel>[];
-        for (final order in [...custRes.data, ...provRes.data]) {
-          if (seen.add(order.orderId)) {
-            combined.add(order);
-          }
-        }
-
-        // Ambil jumlah pesan & cuplikan pesan terbaru untuk tiap order & barter aktif
-        final msgEntries = await Future.wait(
-          combined.take(25).map((o) async {
-            try {
-              final msgRes = await repo.fetchOrderMessages(o.orderId);
-              if (!msgRes.isFallback) {
-                return MapEntry(o.orderId, msgRes.data);
-              }
-            } catch (_) {}
-            return MapEntry(o.orderId, const <Map<String, dynamic>>[]);
-          }),
+      if (!ordRes.isFallback) {
+        final orders = ordRes.data as List<EscrowOrderModel>;
+        InboxPage.updateCache(
+          userId: uid,
+          token: token,
+          orders: orders,
+          barters: barters,
         );
-
-        final barterMsgEntries = await Future.wait(
-          barters.take(15).map((b) async {
-            try {
-              final msgs = await deps.barterDataSource.listMessages(b.id);
-              return MapEntry(b.id, msgs);
-            } catch (_) {}
-            return MapEntry(b.id, const <Map<String, dynamic>>[]);
-          }),
-        );
-
-        if (!mounted) return;
-        setState(() {
-          _liveOrders = combined;
-          _liveBarters = barters;
-          for (final entry in msgEntries) {
-            _messageCountByOrder[entry.key] = entry.value.length;
-            if (entry.value.isNotEmpty) {
-              final lastText =
-                  (entry.value.last['isi_pesan'] ?? '').toString().trim();
-              if (lastText.isNotEmpty) {
-                _lastMessageByOrder[entry.key] = lastText;
-              }
-            }
-          }
-          for (final entry in barterMsgEntries) {
-            _messageCountByBarter[entry.key] = entry.value.length;
-            if (entry.value.isNotEmpty) {
-              final lastText =
-                  (entry.value.last['isi_pesan'] ?? '').toString().trim();
-              if (lastText.isNotEmpty) {
-                _lastMessageByBarter[entry.key] = lastText;
-              }
-            }
-          }
-        });
+        _applyLoadedData(orders, barters);
       }
     } catch (_) {
       // Pertahankan state terakhir jika offline
@@ -200,10 +314,14 @@ class _InboxPageState extends State<InboxPage> {
               ? '${latest.judulLayanan} (+${orders.length - 1} lainnya)'
               : '${latest.judulLayanan} · ${latest.statusPesanan}',
           lastMessage: latestSnippet,
-          time: latest.statusPesanan,
+          time: latest.lastMessageAt != null
+              ? formatRelativeTime(latest.lastMessageAt!.toLocal())
+              : latest.statusPesanan,
           messageCount: totalMessages,
           orders: orders,
           online: orders.any((o) => o.isLawanOnline()),
+          sortAt: latest.lastMessageAt,
+          photoUrl: latest.fotoProfilLawanTransaksi,
         ),
       );
     }
@@ -229,12 +347,22 @@ class _InboxPageState extends State<InboxPage> {
           contextLabel:
               '${b.deskripsiJasaPengaju} ⇄ ${b.deskripsiJasaPenerima}',
           lastMessage: lastMsg,
-          time: b.status,
+          time: b.lastMessageAt != null
+              ? formatRelativeTime(b.lastMessageAt!.toLocal())
+              : b.status,
           messageCount: count,
           barter: b,
+          sortAt: b.lastMessageAt,
+          photoUrl: b.partnerAvatarUrl(myId),
         ),
       );
     }
+
+    items.sort((a, b) {
+      final da = a.sortAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+      final db = b.sortAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+      return db.compareTo(da);
+    });
 
     // 2. Demo data HANYA ditampilkan pada mode mock/unit test (`AppConfig.useMockData`),
     // tidak pernah ditampilkan kepada akun nyata pada mode live.
@@ -355,7 +483,10 @@ class _InboxPageState extends State<InboxPage> {
                           child: _ConversationCard(
                             item: visible[i],
                             messageCountByOrder: _messageCountByOrder,
-                            onReturned: _loadConversations,
+                            onOpenedOrder: (id) => _markOpenedLocally([id]),
+                            onOpenedBarter: (id) =>
+                                _markOpenedLocally(const [], barterId: id),
+                            onReturned: () => _loadConversations(silent: true),
                           ),
                         ),
                     ],
@@ -381,6 +512,8 @@ class _InboxItem {
     this.orders = const [],
     this.barter,
     this.online = false,
+    this.sortAt,
+    this.photoUrl,
   });
 
   /// Lawan chat aktif ≤ 2 menit terakhir (data dari server; lihat
@@ -395,17 +528,23 @@ class _InboxItem {
   final int messageCount;
   final List<EscrowOrderModel> orders;
   final BarterAgreementModel? barter;
+  final DateTime? sortAt;
+  final String? photoUrl;
 }
 
 class _ConversationCard extends StatelessWidget {
   const _ConversationCard({
     required this.item,
     required this.messageCountByOrder,
+    required this.onOpenedOrder,
+    required this.onOpenedBarter,
     required this.onReturned,
   });
 
   final _InboxItem item;
   final Map<String, int> messageCountByOrder;
+  final void Function(String orderId) onOpenedOrder;
+  final void Function(String barterId) onOpenedBarter;
   final VoidCallback onReturned;
 
   Future<void> _openConversation(BuildContext context) async {
@@ -465,6 +604,7 @@ class _ConversationCard extends StatelessWidget {
       );
 
       if (selectedOrder != null && context.mounted) {
+        onOpenedOrder(selectedOrder.orderId);
         await Navigator.of(context).pushNamed(
           AppRoutes.orderChat,
           arguments: selectedOrder,
@@ -472,6 +612,12 @@ class _ConversationCard extends StatelessWidget {
         onReturned();
       }
       return;
+    }
+
+    if (item.kind == ConversationKind.escrow && item.orders.isNotEmpty) {
+      onOpenedOrder(item.orders.first.orderId);
+    } else if (item.kind == ConversationKind.barter && item.barter != null) {
+      onOpenedBarter(item.barter!.id);
     }
 
     final route = switch (item.kind) {
@@ -521,7 +667,11 @@ class _ConversationCard extends StatelessWidget {
                       color: AppColors.primary,
                     ),
                   )
-                : InitialsAvatar(name: item.name, size: 42),
+                : InitialsAvatar(
+                    name: item.name,
+                    photoUrl: item.photoUrl,
+                    size: 42,
+                  ),
             trailing: Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               spacing: 5,

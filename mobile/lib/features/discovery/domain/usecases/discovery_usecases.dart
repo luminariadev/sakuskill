@@ -7,8 +7,11 @@ class SearchNearbyServices {
   const SearchNearbyServices(this._repository);
   final DiscoveryRepository _repository;
 
-  Future<DiscoveryResult> call(DiscoveryFilter filter) =>
-      _repository.searchNearby(filter);
+  Future<DiscoveryResult> call(
+    DiscoveryFilter filter, {
+    bool forceRefresh = false,
+  }) =>
+      _repository.searchNearby(filter, forceRefresh: forceRefresh);
 }
 
 /// Mengambil daftar kategori layanan.
