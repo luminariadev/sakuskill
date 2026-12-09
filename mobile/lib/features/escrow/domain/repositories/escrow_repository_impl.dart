@@ -458,11 +458,21 @@ class EscrowRepositoryImpl implements EscrowRepository {
   }
 
   @override
-  Future<EscrowActionResult<void>> requestRevision({
+  Future<EscrowActionResult<EscrowOrderModel>> requestRevision({
     required String orderId,
     required String catatanRevisi,
-  }) async {
-    return const EscrowActionResult<void>(data: null, isFallback: true);
+  }) {
+    // Dulu stub yang selalu "berhasil" tanpa memanggil server (QA 2 #1):
+    // kuota kembali 2 saat dibuka ulang dan penyedia tidak melihat apa-apa.
+    return _runWithFallback(
+      actionName: 'requestRevision',
+      isWrite: true,
+      remoteCall: () => _remote.requestRevision(
+        orderId: orderId,
+        catatanRevisi: catatanRevisi,
+      ),
+      fallbackCall: () => _local.getSampleOrder(orderId, 'in_progress'),
+    );
   }
 
   @override

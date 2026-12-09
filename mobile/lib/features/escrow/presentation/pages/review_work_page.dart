@@ -124,21 +124,11 @@ class _ReviewWorkPageState extends State<ReviewWorkPage> {
     final orderId = _order?.orderId ?? '';
 
     try {
-      await repo.requestRevision(orderId: orderId, catatanRevisi: notes);
-      await _syncLatestDetail();
-
+      // Status & kuota diambil dari balasan server, bukan dihitung sendiri,
+      // sehingga tetap sama saat halaman dibuka ulang.
+      final res = await repo.requestRevision(orderId: orderId, catatanRevisi: notes);
       if (!mounted) return;
-      setState(() {
-        final currentUsed = _order?.revisiTerpakai ?? 0;
-        final maxRev = _order?.batasRevisi ?? 2;
-        final nextUsed = (currentUsed + 1).clamp(0, maxRev);
-        _order = _order?.copyWith(
-          statusKode: 'in_progress',
-          statusPesanan: 'Revisi Diajukan',
-          revisiTerpakai: nextUsed,
-          sisaRevisi: (maxRev - nextUsed).clamp(0, maxRev),
-        );
-      });
+      if (!res.isFallback) setState(() => _order = res.data);
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(

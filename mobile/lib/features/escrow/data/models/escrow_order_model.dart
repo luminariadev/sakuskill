@@ -65,6 +65,7 @@ class EscrowOrderModel {
     this.batasRevisi = 2,
     this.revisiTerpakai = 0,
     this.sisaRevisi = 2,
+    this.catatanRevisiTerakhir,
     this.activeTimeExtension,
     this.unreadCount = 0,
     this.lastMessageText,
@@ -123,6 +124,9 @@ class EscrowOrderModel {
   final int batasRevisi;
   final int revisiTerpakai;
   final int sisaRevisi;
+
+  /// Catatan revisi terakhir dari pelanggan (null = belum pernah revisi).
+  final String? catatanRevisiTerakhir;
 
   // Perpanjangan Waktu Aktif / Terbaru
   final OrderTimeExtensionModel? activeTimeExtension;
@@ -394,6 +398,7 @@ class EscrowOrderModel {
       batasRevisi: maxRev,
       revisiTerpakai: usedRev,
       sisaRevisi: remRev,
+      catatanRevisiTerakhir: (revisi?['catatan_terakhir'] as String?)?.trim(),
       activeTimeExtension:
           rawExt != null ? OrderTimeExtensionModel.fromJson(rawExt) : null,
       unreadCount: (json['unread_count'] as num?)?.toInt() ?? 0,
@@ -446,6 +451,7 @@ class EscrowOrderModel {
     int? batasRevisi,
     int? revisiTerpakai,
     int? sisaRevisi,
+    String? catatanRevisiTerakhir,
     OrderTimeExtensionModel? activeTimeExtension,
     int? unreadCount,
     String? lastMessageText,
@@ -487,6 +493,7 @@ class EscrowOrderModel {
       batasRevisi: batasRevisi ?? this.batasRevisi,
       revisiTerpakai: revisiTerpakai ?? this.revisiTerpakai,
       sisaRevisi: sisaRevisi ?? this.sisaRevisi,
+      catatanRevisiTerakhir: catatanRevisiTerakhir ?? this.catatanRevisiTerakhir,
       activeTimeExtension: activeTimeExtension ?? this.activeTimeExtension,
       unreadCount: unreadCount ?? this.unreadCount,
       lastMessageText: lastMessageText ?? this.lastMessageText,

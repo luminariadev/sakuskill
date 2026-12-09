@@ -112,7 +112,7 @@ abstract class EscrowRepository {
     required String catatanPenyedia,
   });
 
-  Future<EscrowActionResult<void>> requestRevision({
+  Future<EscrowActionResult<EscrowOrderModel>> requestRevision({
     required String orderId,
     required String catatanRevisi,
   });

@@ -196,6 +196,19 @@ class _WorkroomPageState extends State<WorkroomPage> {
                 'Dana ${formatRupiah(amount)} ditahan aman sampai pekerjaan selesai. Segera '
                 'serahkan hasil pengerjaan sebelum deadline.',
           ),
+        // Permintaan revisi dari pelanggan (QA 2 #1): terlihat oleh penyedia.
+        if (isInProgress &&
+            (current?.revisiTerpakai ?? 0) > 0 &&
+            (current?.catatanRevisiTerakhir?.isNotEmpty ?? false))
+          InfoBox(
+            key: const Key('workroom-revision-note'),
+            text:
+                'Pelanggan meminta revisi (${current!.revisiTerpakai}/${current.batasRevisi}): '
+                '${current.catatanRevisiTerakhir}. '
+                'Perbaiki lalu kirim ulang hasil kerja.',
+            tone: SakuTone.warning,
+            fontWeight: FontWeight.w500,
+          ),
         SakuCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

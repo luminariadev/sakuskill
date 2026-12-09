@@ -334,17 +334,22 @@ class EscrowRemoteDataSource {
   }
 
   /// Pelanggan mengajukan revisi / negosiasi ulang (`POST /orders/:id/proposals`).
-  Future<void> requestRevision({
+  /// POST /api/v1/orders/:id/revision (pelanggan, saat 'completion_requested').
+  /// Server mengurangi kuota revisi dan mengembalikan order ke 'in_progress'.
+  Future<EscrowOrderModel> requestRevision({
     required String orderId,
     required String catatanRevisi,
   }) async {
-    final current = await fetchOrderDetail(orderId);
-    await submitProposal(
-      orderId: orderId,
-      deskripsiRuangLingkup: catatanRevisi,
-      hargaTawaran: current.harga,
-      tenggatUsulan: current.tenggat,
-    );
+    final uri = Uri.parse('$_baseUrl/orders/$orderId/revision');
+    final response = await _client
+        .post(
+          uri,
+          headers: await _headers(),
+          body: jsonEncode({'catatan_revisi': catatanRevisi.trim()}),
+        )
+        .timeout(AppConfig.networkTimeout);
+    final body = _parseResponse(response, uri);
+    return EscrowOrderModel.fromJson(body['data'] as JsonMap);
   }
 
   /// Pengajuan perpanjangan tenggat (`POST /orders/:id/time-extensions`).
