@@ -65,7 +65,11 @@ class _PhotoCropPageState extends State<PhotoCropPage> {
       appBar: AppBar(
         backgroundColor: Colors.black,
         foregroundColor: Colors.white,
-        title: const Text('Sesuaikan Foto'),
+        title: const Text(
+          'Sesuaikan Foto',
+          // Tema aplikasi memberi judul gelap; di latar hitam harus putih.
+          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+        ),
       ),
       body: SafeArea(
         child: Column(

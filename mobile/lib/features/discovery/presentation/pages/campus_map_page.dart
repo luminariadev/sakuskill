@@ -5,6 +5,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../core/config/app_config.dart';
+import '../../../../core/map/cached_tile_provider.dart';
 import '../../../../core/navigation/app_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimens.dart';
@@ -35,6 +36,7 @@ class CampusMapPage extends StatefulWidget {
 
 class _CampusMapPageState extends State<CampusMapPage> {
   final MapController _map = MapController();
+  final CachedTileProvider _tileProvider = CachedTileProvider();
   final TextEditingController _search = TextEditingController();
   final PageController _cardPager = PageController();
   bool _mapReady = false;
@@ -49,23 +51,26 @@ class _CampusMapPageState extends State<CampusMapPage> {
     super.dispose();
   }
 
-  /// Zoom agar seluruh lingkaran radius terlihat.
-  void _fitRadius(DiscoveryFilter filter) {
-    if (!_mapReady) return;
-    _fittedRadius = filter.radiusMeters;
+  /// Batas kamera agar seluruh lingkaran radius terlihat.
+  CameraFit _radiusFit(DiscoveryFilter filter) {
     final origin = filter.origin;
     final r = filter.radiusMeters.toDouble();
     final dLat = r / 111320;
     final dLng = r / (111320 * math.cos(origin.latitude * math.pi / 180));
-    _map.fitCamera(
-      CameraFit.bounds(
-        bounds: LatLngBounds(
-          LatLng(origin.latitude - dLat, origin.longitude - dLng),
-          LatLng(origin.latitude + dLat, origin.longitude + dLng),
-        ),
-        padding: const EdgeInsets.fromLTRB(24, 150, 24, 235),
+    return CameraFit.bounds(
+      bounds: LatLngBounds(
+        LatLng(origin.latitude - dLat, origin.longitude - dLng),
+        LatLng(origin.latitude + dLat, origin.longitude + dLng),
       ),
+      padding: const EdgeInsets.fromLTRB(24, 150, 24, 235),
     );
+  }
+
+  /// Zoom agar seluruh lingkaran radius terlihat.
+  void _fitRadius(DiscoveryFilter filter) {
+    if (!_mapReady) return;
+    _fittedRadius = filter.radiusMeters;
+    _map.fitCamera(_radiusFit(filter));
   }
 
   void _focus(
@@ -177,7 +182,10 @@ class _CampusMapPageState extends State<CampusMapPage> {
               mapController: _map,
               options: MapOptions(
                 initialCenter: origin,
-                initialZoom: 15.5,
+                initialZoom: 14,
+                // Langsung di zoom akhir (bukan 15.5 lalu pindah) supaya tile
+                // yang diminta pertama kali sudah yang benar.
+                initialCameraFit: _radiusFit(filter),
                 minZoom: 12,
                 maxZoom: 19,
                 backgroundColor: AppColors.mapGreenDesign,
@@ -195,6 +203,9 @@ class _CampusMapPageState extends State<CampusMapPage> {
                   TileLayer(
                     urlTemplate: AppConfig.mapTileUrl,
                     subdomains: AppConfig.mapTileSubdomains,
+                    tileProvider: _tileProvider,
+                    tileDisplay: const TileDisplay.instantaneous(),
+                    keepBuffer: 3,
                     retinaMode: false,
                     userAgentPackageName: AppConfig.osmUserAgent,
                     maxZoom: 19,

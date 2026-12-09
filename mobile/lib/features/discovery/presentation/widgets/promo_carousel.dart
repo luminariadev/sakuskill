@@ -72,7 +72,9 @@ class _PromoCarouselState extends State<PromoCarousel> {
       spacing: 8,
       children: [
         SizedBox(
-          height: 150,
+          // Judul 2 baris + tombol harga butuh ±158 dp; skala dengan ukuran teks
+          // sistem supaya tidak "BOTTOM OVERFLOWED" di layar kecil / font besar.
+          height: MediaQuery.textScalerOf(context).scale(160),
           child: PageView.builder(
             key: const Key('promo-carousel'),
             controller: _controller,
@@ -210,7 +212,7 @@ class _PromoSlide extends StatelessWidget {
                 ),
               ),
               SizedBox(
-                width: 116,
+                width: MediaQuery.sizeOf(context).width < 360 ? 84 : 116,
                 height: double.infinity,
                 child: listing.coverAsset != null
                     ? Image.asset(listing.coverAsset!, fit: BoxFit.cover)
