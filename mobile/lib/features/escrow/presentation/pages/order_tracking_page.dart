@@ -333,7 +333,11 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
                                 : (statusKode == 'completion_requested'
                                     ? 'MENUNGGU KONFIRMASI ${counterpartyFirstName.toUpperCase()}'
                                     : 'DIKERJAKAN UNTUK ${counterpartyFullName.toUpperCase()}'))
-                            : 'PESANAN DITANGANI OLEH ${counterpartyFullName.toUpperCase()}')),
+                            : (statusKode == 'completion_requested'
+                                ? 'HASIL KERJA ${counterpartyFirstName.toUpperCase()} SIAP DIPERIKSA'
+                                : (statusKode == 'completed'
+                                    ? 'PESANAN SELESAI · DANA DILEPASKAN'
+                                    : '${counterpartyFirstName.toUpperCase()} SEDANG MENGERJAKAN PESANAN ANDA')))),
                 style: const TextStyle(
                   fontSize: 16,
                   height: 22 / 16,

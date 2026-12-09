@@ -146,14 +146,17 @@ class _WorkroomPageState extends State<WorkroomPage> {
             ? 'Progres: Bukti Terkirim · Menunggu Konfirmasi Klien'
             : isTerminated
                 ? 'Progres: ${current?.statusPesanan ?? 'Dihentikan'}'
-                : 'Progres Saat Ini: 75% Selesai';
+                : ((current?.revisiTerpakai ?? 0) > 0
+                    ? 'Progres: Revisi ke-${current!.revisiTerpakai} Sedang Dikerjakan'
+                    : 'Progres: Sedang Dikerjakan');
+    // Tidak ada persentase sungguhan dari server: tampilkan tahap, bukan angka karangan.
     final progressValue = isCompleted
         ? 1.0
         : isCompletionRequested
             ? 0.95
             : isTerminated
                 ? 0.0
-                : 0.75;
+                : ((current?.revisiTerpakai ?? 0) > 0 ? 0.5 : 0.4);
 
     return SakuScreen(
       background: AppColors.canvasLight,
@@ -188,7 +191,7 @@ class _WorkroomPageState extends State<WorkroomPage> {
           )
         else if (isInProgress)
           CountdownCard(
-            label: 'EARLY WARNING DEADLINE PENGERJAAN',
+            label: 'SISA WAKTU PENGERJAAN',
             remaining: remaining,
             color: AppColors.warning,
             fontSize: 23,
@@ -374,12 +377,6 @@ class _ExtensionRequestSheetState extends State<_ExtensionRequestSheet> {
 
   @override
   Widget build(BuildContext context) {
-    const label = TextStyle(
-      fontSize: 12,
-      height: 17 / 12,
-      fontWeight: FontWeight.w600,
-      color: AppColors.textPrimary,
-    );
     return SakuSheetContent(
       title: 'Ajukan Tambahan Waktu',
       message:
@@ -391,14 +388,8 @@ class _ExtensionRequestSheetState extends State<_ExtensionRequestSheet> {
           onChanged: (i) {
             setState(() => _choice = i);
             _reasonCtrl.text =
-                'Halo ${widget.clientFirstName}, pengerjaan sudah 75% selesai. Saya butuh waktu tambahan ${_hoursValues[i]} jam untuk penyempurnaan akhir agar hasil maksimal.';
+                'Halo ${widget.clientFirstName}, saya butuh waktu tambahan ${_hoursValues[i]} jam untuk penyempurnaan akhir agar hasil maksimal.';
           },
-        ),
-        const Text('Progres Pengerjaan Saat Ini:', style: label),
-        const InfoBox(
-          text: '75% Selesai (Draf Utama Sudah Ada)',
-          fontWeight: FontWeight.w500,
-          padding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         ),
         SakuTextField(
           label: 'Alasan Permintaan Tambahan Waktu',

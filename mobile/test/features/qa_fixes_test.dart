@@ -893,8 +893,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('EARLY WARNING DEADLINE PENGERJAAN'), findsNothing);
+    expect(find.text('SISA WAKTU PENGERJAAN'), findsNothing);
     expect(find.textContaining('75% Selesai'), findsNothing);
+    expect(find.textContaining('Sedang Dikerjakan'), findsNothing);
     expect(find.byKey(const Key('workroom-submit')), findsNothing);
     expect(find.text('Progres: 100% Selesai · Dana Dilepas'), findsOneWidget);
     expect(find.text('https://drive.google.com/drive/folders/desain-final'), findsOneWidget);

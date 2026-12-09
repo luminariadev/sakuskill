@@ -98,10 +98,10 @@ class _ProfilePageState extends State<ProfilePage> {
     final userEmail = session.userEmail ?? '';
     final isUmum = session.userCategory == 'Umum';
     final roleBadgeLabel = isUmum
-        ? 'Pengguna Umum · Dual-Mode'
+        ? 'Pengguna Umum'
         : (session.major != null && session.major!.isNotEmpty
             ? 'Mahasiswa · ${session.major}'
-            : 'Mahasiswa · Dual-Mode');
+            : 'Mahasiswa');
 
     return Scaffold(
       backgroundColor: AppColors.canvasLight,
@@ -185,6 +185,8 @@ class _ProfilePageState extends State<ProfilePage> {
                             const SizedBox(height: 2),
                             Text(
                               userEmail,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                 fontSize: 13,
                                 color: AppColors.textSecondary,
@@ -253,7 +255,9 @@ class _ProfilePageState extends State<ProfilePage> {
                             ? 'Verifikasi Akun Ditolak · Periksa data profil Anda'
                             : (isUmum
                                 ? 'Akun Umum · Menunggu Verifikasi Admin'
-                                : 'Menunggu Verifikasi Akun Mahasiswa'));
+                                : ((session.nim ?? '').isEmpty
+                                    ? 'Lengkapi NIM di Edit Profil untuk verifikasi mahasiswa'
+                                    : 'Menunggu Verifikasi Akun Mahasiswa')));
                     final text = academicSuffix.isNotEmpty
                         ? '$baseText · $academicSuffix'
                         : baseText;

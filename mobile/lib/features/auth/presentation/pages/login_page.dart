@@ -152,7 +152,7 @@ class _LoginPageState extends State<LoginPage> {
             fieldKey: const Key('login-password'),
             controller: _password,
             label: 'Kata Sandi',
-            hint: '••••••••',
+            hint: 'Masukkan kata sandi',
             obscure: true,
             textInputAction: TextInputAction.done,
             errorText: _failed ? '' : null,
