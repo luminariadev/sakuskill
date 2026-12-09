@@ -137,6 +137,19 @@ const createOrderMessageSchema = z.object({
   }),
 });
 
+const requestRevisionSchema = z.object({
+  params: z.object({
+    id: z.string().uuid('Format ID order harus berupa UUID yang valid.'),
+  }),
+  body: z.object({
+    catatan_revisi: z
+      .string({ required_error: 'Catatan revisi wajib diisi.' })
+      .trim()
+      .min(10, 'Jelaskan bagian yang perlu direvisi (minimal 10 karakter).')
+      .max(2000, 'Catatan revisi maksimal 2000 karakter.'),
+  }),
+});
+
 const requestTimeExtensionSchema = z.object({
   params: z.object({
     id: z.string().uuid('Format ID order harus berupa UUID yang valid.'),
@@ -176,4 +189,5 @@ module.exports = {
   createOrderMessageSchema,
   requestTimeExtensionSchema,
   decideTimeExtensionSchema,
+  requestRevisionSchema,
 };

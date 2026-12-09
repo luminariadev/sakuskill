@@ -248,6 +248,23 @@ class OrdersController {
     }
   }
 
+  async requestRevision(req, res, next) {
+    try {
+      const updated = await ordersService.requestRevision(
+        req.validated.params.id,
+        req.user,
+        req.validated.body
+      );
+      return sendSuccess(res, {
+        statusCode: 200,
+        message: 'Permintaan revisi terkirim. Pesanan kembali dikerjakan penyedia.',
+        data: updated,
+      });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
   async requestTimeExtension(req, res, next) {
     try {
       const updated = await ordersService.requestTimeExtension(

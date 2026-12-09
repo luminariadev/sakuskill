@@ -406,6 +406,66 @@ class OrdersService {
     return { read: true };
   }
 
+  /**
+   * Pelanggan meminta revisi hasil kerja (QA 2 #1). Hanya saat status
+   * 'completion_requested' dan kuota revisi belum habis; order kembali ke
+   * 'in_progress' dan catatan revisi dikirim sebagai pesan chat ke penyedia.
+   */
+  async requestRevision(orderId, user, payload) {
+    const order = await ordersRepository.findById(orderId);
+    if (!order) {
+      throw new AppError('Data order tidak ditemukan.', 404, 'ORDER_NOT_FOUND');
+    }
+    if (order.pelanggan_id !== user.user_id) {
+      throw new AppError(
+        'Hanya pelanggan pada order ini yang dapat meminta revisi.',
+        403,
+        'FORBIDDEN_ROLE'
+      );
+    }
+    if (order.status_kode !== 'completion_requested') {
+      throw new AppError(
+        'Revisi hanya dapat diminta setelah penyedia mengirim hasil kerja.',
+        409,
+        'INVALID_STATE_TRANSITION'
+      );
+    }
+    if ((order.revisi?.sisa_kesempatan ?? 0) <= 0) {
+      throw new AppError(
+        'Kuota revisi untuk pesanan ini sudah habis.',
+        409,
+        'REVISION_QUOTA_EXHAUSTED'
+      );
+    }
+
+    const catatan = payload.catatan_revisi.trim();
+    const updated = await ordersRepository.requestRevision(orderId, catatan);
+    if (!updated) {
+      // Status/kuota berubah di antara pengecekan dan update (permintaan ganda).
+      throw new AppError(
+        'Permintaan revisi tidak dapat diproses. Muat ulang pesanan lalu coba lagi.',
+        409,
+        'REVISION_CONFLICT'
+      );
+    }
+
+    await ordersRepository.createMessage({
+      orderId,
+      senderId: user.user_id,
+      isiPesan: `Permintaan revisi (${updated.revisi.telah_digunakan}/${updated.revisi.batas_maksimal}): ${catatan}`,
+    });
+
+    await ordersRepository.writeAuditLog({
+      aktorId: user.user_id,
+      aksi: 'ORDER_REVISION_REQUESTED',
+      objekId: orderId,
+      statusSebelum: 'completion_requested',
+      statusSesudah: 'in_progress',
+    });
+
+    return updated;
+  }
+
   async requestTimeExtension(orderId, user, payload) {
     const order = await ordersRepository.findById(orderId);
     if (!order) {

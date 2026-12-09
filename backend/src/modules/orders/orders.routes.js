@@ -13,6 +13,7 @@ const {
   createOrderMessageSchema,
   requestTimeExtensionSchema,
   decideTimeExtensionSchema,
+  requestRevisionSchema,
 } = require('./orders.validation');
 const ordersController = require('./orders.controller');
 
@@ -76,6 +77,11 @@ router.post('/:id/messages', validateRequest(createOrderMessageSchema), (req, re
 
 router.post('/:id/read', validateRequest(orderIdParamSchema), (req, res, next) =>
   ordersController.markRead(req, res, next)
+);
+
+// Pelanggan meminta revisi hasil kerja (completion_requested → in_progress).
+router.post('/:id/revision', validateRequest(requestRevisionSchema), (req, res, next) =>
+  ordersController.requestRevision(req, res, next)
 );
 
 router.post('/:id/time-extensions', validateRequest(requestTimeExtensionSchema), (req, res, next) =>

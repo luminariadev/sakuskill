@@ -49,6 +49,41 @@ class OrdersRepository {
     return this.findById(rows[0].order_id);
   }
 
+  /** Bentuk yang dibaca aplikasi: { batas_maksimal, telah_digunakan, sisa_kesempatan, ... } */
+  _buildRevisi(row) {
+    const batas = Number(row.batas_revisi ?? 2);
+    const terpakai = Number(row.revisi_terpakai ?? 0);
+    return {
+      batas_maksimal: batas,
+      telah_digunakan: terpakai,
+      sisa_kesempatan: Math.max(0, batas - terpakai),
+      catatan_terakhir: row.catatan_revisi_terakhir || null,
+      diminta_pada: row.revisi_diminta_pada || null,
+    };
+  }
+
+  /**
+   * Atomik: hanya berhasil bila order masih 'completion_requested' dan kuota
+   * belum habis. Order kembali ke 'in_progress'. Return null bila gagal.
+   */
+  async requestRevision(orderId, catatanRevisi) {
+    const { rows } = await db.query(
+      `UPDATE orders
+       SET status_kode = 'in_progress',
+           status_pesanan = 'Dikerjakan',
+           revisi_terpakai = revisi_terpakai + 1,
+           catatan_revisi_terakhir = $2,
+           revisi_diminta_pada = NOW(),
+           diubah_pada = NOW()
+       WHERE order_id = $1
+         AND status_kode = 'completion_requested'
+         AND revisi_terpakai < batas_revisi
+       RETURNING order_id`,
+      [orderId, catatanRevisi]
+    );
+    return rows.length ? this.findById(orderId) : null;
+  }
+
   _buildDeliverable(row) {
     if (!row || (!row.tautan_berkas && !row.catatan_penyedia && !row.mockup_url)) {
       return null;
@@ -83,6 +118,10 @@ class OrdersRepository {
         o.mockup_url,
         o.deliverable_dikirim_pada,
         o.dikonfirmasi_selesai_pada,
+        o.revisi_terpakai,
+        o.batas_revisi,
+        o.catatan_revisi_terakhir,
+        o.revisi_diminta_pada,
         o.dibuat_pada,
         o.diubah_pada,
         up.nama AS nama_pelanggan,
@@ -148,6 +187,7 @@ class OrdersRepository {
       reviews,
       active_time_extension: extensions[0] || null,
       deliverable: this._buildDeliverable(order),
+      revisi: this._buildRevisi(order),
       sla: {
         tenggat: order.tenggat_pekerjaan,
         detik_tersisa: Number(order.detik_tersisa_server ?? 0),
@@ -179,6 +219,7 @@ class OrdersRepository {
       '  o.snapshot_judul, o.snapshot_harga, o.ruang_lingkup,',
       '  o.catatan_kebutuhan, o.tautan_berkas, o.catatan_penyedia, o.mockup_url,',
       '  o.deliverable_dikirim_pada, o.dikonfirmasi_selesai_pada,',
+      '  o.revisi_terpakai, o.batas_revisi, o.catatan_revisi_terakhir, o.revisi_diminta_pada,',
       '  o.harga_kesepakatan, o.tenggat_pekerjaan,',
       '  o.status_pesanan, o.status_kode, o.dibuat_pada, o.diubah_pada,',
       '  up.nama AS nama_pelanggan, uj.nama AS nama_penyedia,',
@@ -226,6 +267,7 @@ class OrdersRepository {
       return {
         ...row,
         unread_count: Number(row.unread_count || 0),
+        revisi: this._buildRevisi(row),
         jumlah_pesan: Number(row.jumlah_pesan || 0),
         pesan_terakhir: row.pesan_terakhir_isi
           ? {
