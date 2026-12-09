@@ -23,7 +23,8 @@ class SakuSkillApp extends StatefulWidget {
   State<SakuSkillApp> createState() => _SakuSkillAppState();
 }
 
-class _SakuSkillAppState extends State<SakuSkillApp> {
+class _SakuSkillAppState extends State<SakuSkillApp>
+    with WidgetsBindingObserver {
   final _navigatorKey = GlobalKey<NavigatorState>();
   final _scaffoldMessengerKey = GlobalKey<ScaffoldMessengerState>();
   StreamSubscription<void>? _unauthSub;
@@ -32,6 +33,13 @@ class _SakuSkillAppState extends State<SakuSkillApp> {
   void initState() {
     super.initState();
     _unauthSub = AuthSession.instance.onUnauthorized.listen(_handleUnauthorized);
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  /// Kembali dari latar belakang: bangunkan server sebelum pengguna beraksi.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) widget.dependencies.warmUpServer();
   }
 
   void _handleUnauthorized(void _) {
@@ -49,6 +57,7 @@ class _SakuSkillAppState extends State<SakuSkillApp> {
   @override
   void dispose() {
     _unauthSub?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 

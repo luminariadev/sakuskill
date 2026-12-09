@@ -233,19 +233,24 @@ class _InboxPageState extends State<InboxPage> {
     try {
       final deps = AppScope.of(context);
       final repo = deps.escrowRepository;
-      final results = await Future.wait([
-        repo.fetchMyOrders(peran: ''),
-        deps.barterDataSource
-            .listMyBarters()
-            .catchError((_) => const <BarterAgreementModel>[]),
-      ]);
-
-      final ordRes = results[0] as dynamic;
-      final barters = results[1] as List<BarterAgreementModel>;
+      // Keduanya diminta bersamaan, tapi pesanan ditampilkan begitu tiba
+      // tanpa menunggu barter (QA 2 #3: Chat terasa lama).
+      final bartersFuture = deps.barterDataSource
+          .listMyBarters()
+          .catchError((_) => const <BarterAgreementModel>[]);
+      final ordRes = await repo.fetchMyOrders(peran: '');
       if (!mounted) return;
 
+      List<EscrowOrderModel>? orders;
       if (!ordRes.isFallback) {
-        final orders = ordRes.data as List<EscrowOrderModel>;
+        orders = ordRes.data;
+        _applyLoadedData(orders, _liveBarters);
+        if (!silent) setState(() => _loading = false);
+      }
+
+      final barters = await bartersFuture;
+      if (!mounted) return;
+      if (orders != null) {
         InboxPage.updateCache(
           userId: uid,
           token: token,

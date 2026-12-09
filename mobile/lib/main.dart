@@ -13,9 +13,12 @@ Future<void> main() async {
   if (!AppConfig.useMockData) {
     await AuthSession.instance.restore(sessionStore);
   }
+  final dependencies = AppDependencies.production(sessionStore: sessionStore)
+    // Mulai bangunkan server sambil layar pertama tampil.
+    ..warmUpServer();
   runApp(
     SakuSkillApp(
-      dependencies: AppDependencies.production(sessionStore: sessionStore),
+      dependencies: dependencies,
       initialRoute: AuthSession.instance.isLoggedIn
           ? AppRoutes.shell
           : AppRoutes.welcome,

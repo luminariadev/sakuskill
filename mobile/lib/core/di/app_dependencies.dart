@@ -115,6 +115,24 @@ class AppDependencies {
   final BarterRemoteDataSource barterDataSource;
   StreamSubscription<ApiException>? _unauthSub;
 
+  DateTime? _lastWarmUp;
+
+  /// Bangunkan server lebih awal (QA 2 #2/#3). Backend Vercel + database Neon
+  /// "tidur" saat sepi sehingga request pertama butuh ±4 detik. Memanggil
+  /// `/health` tanpa menunggu saat aplikasi dibuka/kembali ke depan membuat
+  /// server sudah siap ketika pengguna menekan Masuk atau membuka Chat.
+  /// Paling sering sekali per menit; error diabaikan.
+  void warmUpServer() {
+    if (AppConfig.useMockData) return;
+    final now = DateTime.now();
+    final last = _lastWarmUp;
+    if (last != null && now.difference(last) < const Duration(minutes: 1)) {
+      return;
+    }
+    _lastWarmUp = now;
+    unawaited(api.get('/health').then((_) {}, onError: (_) {}));
+  }
+
   Future<void> dispose() async {
     await _unauthSub?.cancel();
     api.close();
