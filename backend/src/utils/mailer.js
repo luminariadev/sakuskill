@@ -5,9 +5,7 @@
  * - SMTP_HOST kosong  → mode pengembangan: kode dicetak ke log server
  *   (hanya bila NODE_ENV !== 'production').
  * - SMTP_HOST terisi  → kirim lewat SMTP apa pun yang Anda punya (mis. SMTP
- *   kampus, Gmail App Password). Perlu paket `nodemailer`
- *   (`npm i nodemailer` di folder backend); sengaja tidak jadi dependensi
- *   wajib agar build tetap ringan.
+ *   kampus, Gmail App Password) memakai paket `nodemailer`.
  *
  * Env: SMTP_HOST, SMTP_PORT, SMTP_SECURE, SMTP_USER, SMTP_PASS, EMAIL_FROM.
  */

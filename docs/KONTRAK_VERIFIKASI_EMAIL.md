@@ -86,7 +86,7 @@ Fitur dikendalikan env, **nonaktif secara bawaan** (perilaku lama: register lang
   Di `NODE_ENV=production` tanpa SMTP, fitur otomatis tetap nonaktif supaya pengguna tidak terkunci.
 - Dengan `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM`:
   email dikirim lewat SMTP milik Anda sendiri (mis. SMTP kampus / Gmail App Password).
-  Perlu `npm i nodemailer` di `backend/` (sengaja tidak jadi dependensi wajib).
+  Paket `nodemailer` sudah menjadi dependensi backend, jadi cukup isi env-nya.
 
 Uji: `npm run test:email` (pengecekan alur penuh, 429, 409, 5 kali salah, fitur nonaktif).
 

@@ -14,6 +14,7 @@
     "test:payment": "node src/database/test-task4.js",
     "test:revision": "node src/database/test-revision.js",
     "test:chat": "node src/database/test-chat-attachment.js",
+    "test:dispute": "node src/database/test-dispute-sync.js",
     "test:email": "node src/database/test-email-verification.js"
   },
   "dependencies": {
@@ -24,6 +25,7 @@
     "express-rate-limit": "^8.7.4",
     "helmet": "^8.0.0",
     "jsonwebtoken": "^9.0.2",
+    "nodemailer": "^10.6.6",
     "pg": "^8.13.1",
     "zod": "^3.23.8"
   }

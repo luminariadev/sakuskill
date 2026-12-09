@@ -838,6 +838,22 @@ class AdminService {
         throw new AppError('Perkara sengketa tidak ditemukan di database.', 404, 'DISPUTE_NOT_FOUND');
       }
 
+      // Dana yang sudah dilepas/dikembalikan tidak boleh dibagikan lagi (cegah bayar ganda).
+      // FOR UPDATE mengunci baris agar dua putusan bersamaan tidak lolos.
+      if (orderRow) {
+        const { rows: current } = await client.query(
+          'SELECT status_kode FROM orders WHERE order_id = $1 FOR UPDATE',
+          [orderRow.order_id]
+        );
+        if (['completed', 'cancelled', 'rejected'].includes(current[0]?.status_kode)) {
+          throw new AppError(
+            'Pesanan ini sudah selesai atau dibatalkan, sehingga dananya tidak bisa diputus lagi.',
+            409,
+            'DISPUTE_ALREADY_SETTLED'
+          );
+        }
+      }
+
       const nominal = Number(orderRow?.harga_kesepakatan || 0);
       const verdictMapping = {
         REFUND_100: {
@@ -875,10 +891,10 @@ class AdminService {
       if (orderRow) {
         await client.query(
           `UPDATE orders
-           SET status_kode = $1,
+           SET status_kode = $1::varchar,
                status_pesanan = $2,
-               alasan_pembatalan = CASE WHEN $1 = 'cancelled' THEN $3 ELSE alasan_pembatalan END,
-               dikonfirmasi_selesai_pada = CASE WHEN $1 = 'completed' THEN COALESCE(dikonfirmasi_selesai_pada, NOW()) ELSE dikonfirmasi_selesai_pada END,
+               alasan_pembatalan = CASE WHEN $1::varchar = 'cancelled' THEN $3 ELSE alasan_pembatalan END,
+               dikonfirmasi_selesai_pada = CASE WHEN $1::varchar = 'completed' THEN COALESCE(dikonfirmasi_selesai_pada, NOW()) ELSE dikonfirmasi_selesai_pada END,
                diubah_pada = NOW()
            WHERE order_id = $4`,
           [chosen.orderKode, chosen.orderLabel, reasonText, orderRow.order_id]
@@ -929,9 +945,9 @@ class AdminService {
       if (barterRow) {
         await client.query(
           `UPDATE barter_agreements
-           SET status_kode = $1,
+           SET status_kode = $1::varchar,
                status = $2,
-               alasan_pembatalan = CASE WHEN $1 = 'cancelled' THEN $3 ELSE alasan_pembatalan END,
+               alasan_pembatalan = CASE WHEN $1::varchar = 'cancelled' THEN $3 ELSE alasan_pembatalan END,
                diubah_pada = NOW()
            WHERE barter_id = $4`,
           [chosen.barterKode, chosen.barterLabel, reasonText, barterRow.barter_id]
