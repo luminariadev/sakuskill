@@ -110,10 +110,49 @@ class OrdersService {
       );
     }
 
+    const isInquiry = Boolean(payload.is_inquiry);
+
+    if (isInquiry) {
+      const existing = await ordersRepository.findActiveOrderForListing(userId, gig.listing_id);
+      if (existing) {
+        return this.withOrderContext(existing, userId);
+      }
+    } else {
+      const existingInquiry = await ordersRepository.findActiveOrderForListing(
+        userId,
+        gig.listing_id,
+        { onlyInquiry: true }
+      );
+      if (existingInquiry) {
+        const scopeText = (payload.ruang_lingkup || payload.catatan_kebutuhan).trim();
+        const finalPrice =
+          payload.harga_kesepakatan !== undefined
+            ? Number(payload.harga_kesepakatan)
+            : Number(gig.harga);
+        const deadlineDate = new Date(payload.tenggat_pekerjaan);
+        const upgraded = await ordersRepository.upgradeInquiryToOrder(existingInquiry.order_id, {
+          ruangLingkup: scopeText,
+          hargaKesepakatan: finalPrice,
+          tenggatPekerjaan: deadlineDate.toISOString(),
+        });
+        await ordersRepository.writeAuditLog({
+          aktorId: userId,
+          aksi: 'SUBMIT_INQUIRY_TO_ORDER',
+          objekId: upgraded.order_id,
+          statusSebelum: existingInquiry.status_kode,
+          statusSesudah: 'requested',
+        });
+        const withCtx = await this.withOrderContext(upgraded, userId, null);
+        return { ...withCtx, upgraded_from_inquiry: true };
+      }
+    }
+
     const scopeText = (payload.ruang_lingkup || payload.catatan_kebutuhan).trim();
     const finalPrice =
       payload.harga_kesepakatan !== undefined ? Number(payload.harga_kesepakatan) : Number(gig.harga);
-    const deadlineDate = new Date(payload.tenggat_pekerjaan);
+    const deadlineDate = payload.tenggat_pekerjaan
+      ? new Date(payload.tenggat_pekerjaan)
+      : new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
 
     const created = await ordersRepository.createOrder({
       listingId: gig.listing_id,
@@ -125,24 +164,71 @@ class OrdersService {
       ruangLingkup: scopeText,
       hargaKesepakatan: finalPrice,
       tenggatPekerjaan: deadlineDate.toISOString(),
+      isInquiry,
     });
 
     await ordersRepository.writeAuditLog({
       aktorId: userId,
-      aksi: 'CREATE_ORDER',
+      aksi: isInquiry ? 'CREATE_ORDER_INQUIRY' : 'CREATE_ORDER',
       objekId: created.order_id,
       statusSebelum: null,
-      statusSesudah: 'requested',
+      statusSesudah: isInquiry ? 'negotiating' : 'requested',
     });
 
     return this.withOrderContext(created, userId, null);
   }
 
+  async submitInquiryOrder(orderId, user, payload) {
+    const order = await ordersRepository.findById(orderId);
+    if (!order) {
+      throw new AppError('Data order tidak ditemukan.', 404, 'ORDER_NOT_FOUND');
+    }
+    const { isCustomer } = this.assertParticipant(order, user);
+    if (!isCustomer) {
+      throw new AppError(
+        'Hanya Pelanggan yang dapat mengajukan draf diskusi menjadi pesanan resmi.',
+        403,
+        'FORBIDDEN_ROLE_ACTION'
+      );
+    }
+    if (!['negotiating', 'requested'].includes(order.status_kode)) {
+      throw new AppError(
+        `Pesanan berstatus '${order.status_kode}' dan tidak dapat diajukan ulang.`,
+        400,
+        'INVALID_STATE_TRANSITION'
+      );
+    }
+    const scopeText = (payload.ruang_lingkup || payload.catatan_kebutuhan).trim();
+    const finalPrice =
+      payload.harga_kesepakatan !== undefined
+        ? Number(payload.harga_kesepakatan)
+        : Number(order.harga_kesepakatan);
+    const deadlineDate = new Date(payload.tenggat_pekerjaan);
+
+    const updated = await ordersRepository.upgradeInquiryToOrder(orderId, {
+      ruangLingkup: scopeText,
+      hargaKesepakatan: finalPrice,
+      tenggatPekerjaan: deadlineDate.toISOString(),
+    });
+
+    await ordersRepository.writeAuditLog({
+      aktorId: user.user_id,
+      aksi: 'SUBMIT_INQUIRY_TO_ORDER',
+      objekId: orderId,
+      statusSebelum: order.status_kode,
+      statusSesudah: 'requested',
+    });
+
+    return this.withOrderContext(updated, user.user_id);
+  }
+
   async listMyOrders(userId, query = {}) {
+    await ordersRepository.expireOverdueUnpaidOrders({ userId });
     return ordersRepository.findByUser(userId, query);
   }
 
   async getOrderDetail(orderId, user) {
+    await ordersRepository.expireOverdueUnpaidOrders({ orderId });
     const order = await ordersRepository.findById(orderId);
     if (!order) {
       throw new AppError('Data order tidak ditemukan.', 404, 'ORDER_NOT_FOUND');
@@ -194,6 +280,7 @@ class OrdersService {
   }
 
   async transitionStatus(orderId, user, targetStatusInput, extraPayload = {}) {
+    await ordersRepository.expireOverdueUnpaidOrders({ orderId });
     const order = await ordersRepository.findById(orderId);
     if (!order) {
       throw new AppError('Data order tidak ditemukan.', 404, 'ORDER_NOT_FOUND');
@@ -240,8 +327,8 @@ class OrdersService {
       },
       cancelled: {
         allowedFrom: ['requested', 'negotiating', 'accepted', 'in_progress'],
-        actorCheck: () => isCustomer,
-        actorError: 'Hanya Pelanggan yang dapat membatalkan (cancel) order.',
+        actorCheck: () => isCustomer || isProvider,
+        actorError: 'Hanya Pelanggan atau Penyedia pada pesanan ini yang dapat membatalkan order.',
       },
     };
 
@@ -258,6 +345,43 @@ class OrdersService {
       throw new AppError(rule.actorError, 403, 'FORBIDDEN_ROLE_ACTION');
     }
 
+    if (normalizedTarget === 'accepted' && order.is_inquiry) {
+      throw new AppError(
+        'Pelanggan belum mengajukan pesanan resmi. Minta pelanggan menekan tombol Ajukan Pesanan terlebih dahulu.',
+        400,
+        'INQUIRY_NOT_SUBMITTED'
+      );
+    }
+
+    const paymentRecord = await paymentsRepository.findByOrderId(orderId);
+    const isPaymentSuccess = paymentRecord?.status_kode === 'success';
+
+    if (normalizedTarget === 'cancelled') {
+      if (currentStatus === 'accepted' && isPaymentSuccess) {
+        throw new AppError(
+          'Pesanan sudah dibayar dan dana telah masuk ke Escrow. Pembatalan langsung tidak diperbolehkan sebelum melewati tenggat pengerjaan.',
+          400,
+          'ORDER_ALREADY_PAID'
+        );
+      }
+      if (!isCustomer) {
+        const payDue = order.batas_pembayaran ? new Date(order.batas_pembayaran) : null;
+        const canProviderCancel =
+          isProvider &&
+          currentStatus === 'accepted' &&
+          !isPaymentSuccess &&
+          payDue &&
+          payDue <= new Date();
+        if (!canProviderCancel) {
+          throw new AppError(
+            'Hanya Pelanggan yang dapat membatalkan pesanan sebelum batas waktu pembayaran 24 jam berakhir.',
+            403,
+            'FORBIDDEN_ROLE_ACTION'
+          );
+        }
+      }
+    }
+
     // Jika membatalkan order yang sedang in_progress, wajib sudah melewati tenggat pengerjaan
     if (normalizedTarget === 'cancelled' && currentStatus === 'in_progress') {
       const deadline = order.tenggat_pekerjaan ? new Date(order.tenggat_pekerjaan) : null;
@@ -271,7 +395,6 @@ class OrdersService {
     }
 
     // Order HANYA boleh lanjut ke in_progress setelah payment berstatus "success"!
-    const paymentRecord = await paymentsRepository.findByOrderId(orderId);
     if (normalizedTarget === 'in_progress') {
       if (!paymentRecord) {
         throw new AppError(

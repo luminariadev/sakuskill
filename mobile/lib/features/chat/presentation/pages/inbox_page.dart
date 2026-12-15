@@ -317,11 +317,11 @@ class _InboxPageState extends State<InboxPage> {
               : '$roleLabel · ${latest.kodePesanan}',
           contextLabel: orders.length > 1
               ? '${latest.judulLayanan} (+${orders.length - 1} lainnya)'
-              : '${latest.judulLayanan} · ${latest.statusPesanan}',
+              : '${latest.judulLayanan} · ${latest.isInquiry ? 'Belum Diajukan' : latest.statusPesanan}',
           lastMessage: latestSnippet,
           time: latest.lastMessageAt != null
               ? formatRelativeTime(latest.lastMessageAt!.toLocal())
-              : latest.statusPesanan,
+              : (latest.isInquiry ? 'Diskusi Awal' : latest.statusPesanan),
           messageCount: totalMessages,
           orders: orders,
           online: orders.any((o) => o.isLawanOnline()),
@@ -590,7 +590,7 @@ class _ConversationCard extends StatelessWidget {
                             ),
                           ),
                           Text(
-                            '${o.kodePesanan} · ${o.statusPesanan}',
+                            '${o.kodePesanan} · ${o.isInquiry ? 'Belum Diajukan (Diskusi)' : o.statusPesanan}',
                             style: const TextStyle(
                               fontSize: 11.5,
                               color: AppColors.textSecondary,

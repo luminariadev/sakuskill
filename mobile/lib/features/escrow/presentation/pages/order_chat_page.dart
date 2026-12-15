@@ -3,10 +3,12 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../../../core/config/app_config.dart';
 import '../../../../core/demo/demo_data.dart';
 import '../../../../core/di/app_dependencies.dart';
 import '../../../../core/motion/saku_motion.dart';
 import '../../../../core/navigation/app_router.dart';
+import '../../../../core/state/account_finance_store.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/public_profile_sheet.dart';
@@ -16,14 +18,18 @@ import '../../../../core/widgets/saku_sheets.dart';
 import '../../../../core/widgets/saku_surfaces.dart';
 import '../../../../core/widgets/saku_transaction.dart';
 import '../../../auth/data/auth_session.dart';
+import '../../../discovery/domain/entities/service_listing.dart';
 import '../../data/datasources/escrow_remote_data_source.dart';
 import '../../data/models/escrow_order_model.dart';
+import '../widgets/cancel_order_sheet.dart';
+import 'order_create_page.dart';
 
-/// Figma "13 · Diskusi brief" — chat dengan draf kesepakatan tersemat.
+/// Figma "13 · Diskusi brief" — chat dengan draf kesepakatan atau diskusi awal tersemat.
 class OrderChatPage extends StatefulWidget {
-  const OrderChatPage({super.key, this.order});
+  const OrderChatPage({super.key, this.order, this.listing});
 
   final EscrowOrderModel? order;
+  final ServiceListing? listing;
 
   @override
   State<OrderChatPage> createState() => _OrderChatPageState();
@@ -33,6 +39,7 @@ class _OrderChatPageState extends State<OrderChatPage> {
   EscrowOrderModel? _overrideOrder;
   bool _submittingProposal = false;
   bool _acceptingOrder = false;
+  bool _cancellingOrder = false;
 
   List<ChatMessage> _messages = const [];
   bool _loadingMessages = false;
@@ -47,6 +54,25 @@ class _OrderChatPageState extends State<OrderChatPage> {
     return args is EscrowOrderModel ? args : null;
   }
 
+  ServiceListing? _resolveListing(BuildContext context) {
+    if (widget.listing != null) return widget.listing;
+    final args = ModalRoute.of(context)?.settings.arguments;
+    return args is ServiceListing ? args : null;
+  }
+
+  void _startPolling(String orderId) {
+    if (orderId.isEmpty) return;
+    _pollTimer?.cancel();
+    _pollTimer = Timer.periodic(
+      const Duration(seconds: 5),
+      (_) {
+        if (!mounted) return;
+        _loadMessages(orderId, silent: true);
+        _refreshOrderDetail(orderId);
+      },
+    );
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -54,6 +80,7 @@ class _OrderChatPageState extends State<OrderChatPage> {
     _initialized = true;
 
     final order = _resolveOrder(context);
+    final listing = _resolveListing(context);
     if (order != null && order.orderId.isNotEmpty) {
       unawaited(
         AppScope.of(context)
@@ -62,14 +89,10 @@ class _OrderChatPageState extends State<OrderChatPage> {
       );
       _refreshOrderDetail(order.orderId);
       _loadMessages(order.orderId);
-      _pollTimer = Timer.periodic(
-        const Duration(seconds: 5),
-        (_) {
-          if (!mounted) return;
-          _loadMessages(order.orderId, silent: true);
-          _refreshOrderDetail(order.orderId);
-        },
-      );
+      _startPolling(order.orderId);
+    } else if (listing != null) {
+      // Mode Pra-Order (klik "Chat Penyedia" sebelum ada pesanan resmi).
+      _messages = const [];
     } else {
       final now = DateTime.now();
       _messages = [
@@ -313,7 +336,9 @@ class _OrderChatPageState extends State<OrderChatPage> {
     EscrowOrderModel? currentOrder, {
     ChatAttachment? attachment,
   }) async {
-    if (currentOrder == null || currentOrder.orderId.isEmpty) {
+    final activeListing = _resolveListing(context);
+    if (currentOrder == null &&
+        (activeListing == null || AppConfig.useMockData || activeListing.id.isEmpty)) {
       final now = DateTime.now();
       setState(() {
         _messages = [
@@ -332,8 +357,43 @@ class _OrderChatPageState extends State<OrderChatPage> {
     setState(() => _sendingMessage = true);
     try {
       final repo = AppScope.of(context).escrowRepository;
+      var targetOrder = currentOrder;
+      if (targetOrder == null && activeListing != null) {
+        final createdRes = await repo.createOrder(
+          listingId: activeListing.id,
+          deskripsiKebutuhan: 'Diskusi layanan: ${activeListing.title}',
+          hargaDisepakati: activeListing.price?.round() ?? 50000,
+          durasiHari: activeListing.deliveryDays ?? 3,
+          catatanKlien: 'Memulai diskusi melalui Chat Penyedia.',
+          isInquiry: true,
+        );
+        if (!mounted) return false;
+        if (createdRes.isFallback) {
+          final now = DateTime.now();
+          setState(() {
+            _messages = [
+              ..._messages,
+              ChatMessage(
+                text: text,
+                time: formatTimeWib(now),
+                mine: true,
+                attachment: attachment,
+              ),
+            ];
+          });
+          return true;
+        }
+        targetOrder = createdRes.data;
+        setState(() => _overrideOrder = targetOrder);
+        _startPolling(targetOrder.orderId);
+      }
+
+      if (targetOrder == null || targetOrder.orderId.isEmpty) {
+        return false;
+      }
+
       final res = await repo.sendOrderMessage(
-        orderId: currentOrder.orderId,
+        orderId: targetOrder.orderId,
         isiPesan: text,
         lampiran: attachment?.toJson(),
       );
@@ -347,7 +407,7 @@ class _OrderChatPageState extends State<OrderChatPage> {
           ),
         ));
       }
-      final myId = _resolveCurrentUserId(currentOrder);
+      final myId = _resolveCurrentUserId(targetOrder);
       setState(() {
         _messages = [..._messages, _mapJsonToChatMessage(res.data, myId)];
       });
@@ -503,7 +563,143 @@ class _OrderChatPageState extends State<OrderChatPage> {
     );
   }
 
-  Widget _buildAgreementActions(EscrowOrderModel? currentOrder) {
+  Future<void> _submitInquiryOrder(
+    EscrowOrderModel? currentOrder,
+    ServiceListing? activeListing,
+  ) async {
+    if (_submittingProposal) return;
+    if (activeListing != null) {
+      await Navigator.of(context).pushNamed(
+        AppRoutes.orderService,
+        arguments: OrderCreateArgs(
+          listing: activeListing,
+          existingOrder: currentOrder,
+        ),
+      );
+      if (mounted && currentOrder != null && currentOrder.orderId.isNotEmpty) {
+        await _refreshOrderDetail(currentOrder.orderId);
+      }
+      return;
+    }
+
+    if (currentOrder == null || currentOrder.orderId.isEmpty) return;
+
+    final draft = await showSakuSheet<_ProposalDraft>(
+      context,
+      builder: (_) => _ProposalSheet(
+        order: currentOrder,
+        title: 'Ajukan Pesanan Resmi',
+        message: 'Lengkapi deskripsi kebutuhan, harga, dan tenggat waktu:',
+        confirmLabel: 'Ajukan Pesanan',
+      ),
+    );
+    if (draft == null || !mounted) return;
+
+    setState(() => _submittingProposal = true);
+    final repo = AppScope.of(context).escrowRepository;
+    try {
+      final res = await repo.submitInquiryOrder(
+        orderId: currentOrder.orderId,
+        deskripsiKebutuhan: draft.scope,
+        hargaDisepakati: draft.price,
+        durasiHari: draft.days,
+      );
+      if (!mounted) return;
+      setState(() => _overrideOrder = res.data);
+      unawaited(AccountFinanceStore.instance.refreshLive(escrowRepository: repo));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text(
+            'Pesanan resmi berhasil diajukan! Menunggu konfirmasi penyedia jasa.',
+          ),
+          backgroundColor: Colors.green.shade700,
+        ),
+      );
+    } on EscrowException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message), backgroundColor: Colors.red.shade700),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            friendlyErrorMessage(e, fallback: 'Gagal mengajukan pesanan.'),
+          ),
+          backgroundColor: Colors.red.shade700,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _submittingProposal = false);
+    }
+  }
+
+  Future<void> _cancelOrder(EscrowOrderModel currentOrder) async {
+    if (_cancellingOrder || currentOrder.orderId.isEmpty) return;
+    final reasonText = await showCancelOrderSheet(context);
+    if (reasonText == null || !mounted) return;
+
+    setState(() => _cancellingOrder = true);
+    final repo = AppScope.of(context).escrowRepository;
+    try {
+      await repo.cancelOrder(currentOrder.orderId, alasan: reasonText);
+      if (!mounted) return;
+      await _refreshOrderDetail(currentOrder.orderId);
+      unawaited(AccountFinanceStore.instance.refreshLive(escrowRepository: repo));
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Pesanan berhasil dibatalkan.'),
+          backgroundColor: Colors.green.shade700,
+        ),
+      );
+    } on EscrowException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message), backgroundColor: Colors.red.shade700),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            friendlyErrorMessage(e, fallback: 'Gagal membatalkan pesanan.'),
+          ),
+          backgroundColor: Colors.red.shade700,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _cancellingOrder = false);
+    }
+  }
+
+  Widget _buildAgreementActions(
+    EscrowOrderModel? currentOrder,
+    ServiceListing? activeListing,
+  ) {
+    final isInquiryMode = currentOrder?.isInquiry == true ||
+        (currentOrder == null && activeListing != null);
+
+    if (isInquiryMode) {
+      final isProvider = _isProviderRole(currentOrder);
+      if (isProvider) {
+        return const InfoBox(
+          text:
+              'Calon pelanggan sedang berdiskusi & belum mengajukan pesanan resmi.',
+          tone: SakuTone.neutral,
+          fontWeight: FontWeight.w500,
+        );
+      }
+      return SakuButton(
+        key: const Key('chat-submit-inquiry'),
+        label: _submittingProposal ? 'Mengajukan Pesanan...' : 'Ajukan Pesanan',
+        onPressed: _submittingProposal
+            ? null
+            : () => _submitInquiryOrder(currentOrder, activeListing),
+      );
+    }
+
     if (currentOrder == null || currentOrder.orderId.isEmpty) {
       return SakuButton(
         key: const Key('chat-agree'),
@@ -553,6 +749,18 @@ class _OrderChatPageState extends State<OrderChatPage> {
                   : 'Ajukan Penyesuaian Harga / Tenggat',
             ),
           ),
+          if (!isProvider)
+            TextButton(
+              key: const Key('chat-cancel-unpaid'),
+              onPressed:
+                  _cancellingOrder ? null : () => _cancelOrder(currentOrder),
+              style: TextButton.styleFrom(
+                foregroundColor: Colors.red.shade700,
+              ),
+              child: Text(
+                _cancellingOrder ? 'Membatalkan...' : 'Batalkan Pesanan',
+              ),
+            ),
         ],
       );
     }
@@ -590,34 +798,65 @@ class _OrderChatPageState extends State<OrderChatPage> {
         );
       }
 
+      final countdownText = formatPaymentCountdown(
+        currentOrder.detikSisaBayar,
+        currentOrder.batasPembayaran,
+      );
+      final expired = currentOrder.isPaymentExpired;
+
       if (isProvider) {
-        return const InfoBox(
-          text:
-              'Pesanan sudah disepakati! Menunggu pelanggan melakukan pembayaran.',
-          tone: SakuTone.escrow,
-          fontWeight: FontWeight.w500,
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 8,
+          children: [
+            InfoBox(
+              text: expired
+                  ? 'Batas waktu pembayaran 24 jam telah habis.'
+                  : 'Pesanan disepakati! Menunggu pembayaran pelanggan ($countdownText · otomatis batal bila lewat 24 jam).',
+              tone: expired ? SakuTone.warning : SakuTone.escrow,
+              fontWeight: FontWeight.w500,
+            ),
+            if (expired)
+              SakuButton(
+                key: const Key('chat-cancel-unpaid'),
+                label: _cancellingOrder
+                    ? 'Membatalkan...'
+                    : 'Batalkan (Lewat Batas 24 Jam)',
+                variant: SakuButtonVariant.destructive,
+                onPressed:
+                    _cancellingOrder ? null : () => _cancelOrder(currentOrder),
+              ),
+          ],
         );
       }
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 8,
         children: [
+          InfoBox(
+            key: const Key('chat-payment-deadline-banner'),
+            text: expired
+                ? 'Batas waktu pembayaran 24 jam telah berakhir.'
+                : 'Sisa waktu pembayaran: $countdownText (otomatis batal jika melewati 24 jam).',
+            tone: expired ? SakuTone.warning : SakuTone.escrow,
+            fontWeight: FontWeight.w500,
+          ),
           SakuButton(
             key: const Key('chat-agree'),
-            label: 'Bayar Sekarang',
-            onPressed: () => _proceedToPayment(currentOrder),
+            label: expired ? 'Batas Waktu Pembayaran Habis' : 'Bayar Sekarang',
+            onPressed: expired ? null : () => _proceedToPayment(currentOrder),
           ),
           OutlinedButton(
-            onPressed: _submittingProposal
-                ? null
-                : () => _openProposalSheet(currentOrder),
+            key: const Key('chat-cancel-unpaid'),
+            onPressed:
+                _cancellingOrder ? null : () => _cancelOrder(currentOrder),
             style: OutlinedButton.styleFrom(
+              foregroundColor: Colors.red.shade700,
+              side: BorderSide(color: Colors.red.shade300),
               minimumSize: const Size.fromHeight(40),
             ),
             child: Text(
-              _submittingProposal
-                  ? 'Mengirim Proposal...'
-                  : 'Ajukan Penyesuaian Harga / Tenggat',
+              _cancellingOrder ? 'Membatalkan...' : 'Batalkan Pesanan',
             ),
           ),
         ],
@@ -684,24 +923,34 @@ class _OrderChatPageState extends State<OrderChatPage> {
   Widget build(BuildContext context) {
     const demo = DemoData.order;
     final currentOrder = _resolveOrder(context);
+    final activeListing = _resolveListing(context);
+    final isInquiryMode = currentOrder?.isInquiry == true ||
+        (currentOrder == null && activeListing != null);
 
     final providerName = currentOrder?.opponentDisplayName(
           _resolveCurrentUserId(currentOrder),
-          demo.provider,
+          activeListing?.providerName ?? demo.provider,
         ) ??
+        activeListing?.providerName ??
         demo.provider;
-    final orderCode = currentOrder?.kodePesanan ?? '#SK-2026-091';
-    final serviceTitle = currentOrder?.judulLayanan ?? 'Spanduk 3×1 m';
-    final amount = currentOrder?.harga ?? demo.amount;
+    final orderCode = currentOrder != null && currentOrder.orderId.isNotEmpty
+        ? currentOrder.kodePesanan
+        : (activeListing != null ? 'Diskusi Awal' : '#SK-2026-091');
+    final serviceTitle = currentOrder?.judulLayanan ??
+        activeListing?.title ??
+        'Spanduk 3×1 m';
+    final amount = currentOrder?.harga ??
+        activeListing?.price?.round() ??
+        demo.amount;
     final deadlineDays = currentOrder?.detikTersisa != null
         ? (((currentOrder!.detikTersisa! - 1800).clamp(0, 31536000)) / 86400)
             .ceil()
             .clamp(1, 365)
-        : demo.deadlineDays;
+        : (activeListing?.deliveryDays ?? demo.deadlineDays);
 
     final isProvider = _isProviderRole(currentOrder);
     final partnerId = currentOrder == null
-        ? ''
+        ? (activeListing?.providerId ?? '')
         : (isProvider
             ? (currentOrder.pelangganId ?? '')
             : (currentOrder.penyediaId ?? ''));
@@ -725,8 +974,11 @@ class _OrderChatPageState extends State<OrderChatPage> {
       sending: _sendingMessage,
       messages: _messages,
       quickTemplates: templates,
-      emptyNotice: (currentOrder != null && currentOrder.orderId.isNotEmpty)
-          ? 'Belum ada pesan. Mulai diskusi brief, detail pekerjaan, atau tenggat di bawah.'
+      emptyNotice: (isInquiryMode ||
+              (currentOrder != null && currentOrder.orderId.isNotEmpty))
+          ? (isInquiryMode
+              ? 'Belum ada pesan. Tanyakan detail layanan atau ajukan pesanan bila siap.'
+              : 'Belum ada pesan. Mulai diskusi brief, detail pekerjaan, atau tenggat di bawah.')
           : null,
       onSendMessage: (text) => _handleSendMessage(text, currentOrder),
       onAttach: (text) => _attach(currentOrder, text),
@@ -778,7 +1030,7 @@ class _OrderChatPageState extends State<OrderChatPage> {
         ],
       ),
       agreementCard: InfoBox(
-        tone: SakuTone.escrow,
+        tone: isInquiryMode ? SakuTone.neutral : SakuTone.escrow,
         padding: const EdgeInsets.all(14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -787,16 +1039,27 @@ class _OrderChatPageState extends State<OrderChatPage> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
-                  'DRAFT KESEPAKATAN',
+                Text(
+                  isInquiryMode ? 'DISKUSI LAYANAN' : 'DRAFT KESEPAKATAN',
                   style: TextStyle(
                     fontSize: 10,
                     height: 14 / 10,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.escrowText,
+                    color: isInquiryMode
+                        ? AppColors.textSecondary
+                        : AppColors.escrowText,
                   ),
                 ),
-                if (currentOrder != null)
+                if (isInquiryMode)
+                  const Text(
+                    'BELUM DIAJUKAN',
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textSecondary,
+                    ),
+                  )
+                else if (currentOrder != null)
                   Text(
                     currentOrder.statusPesanan.toUpperCase(),
                     style: const TextStyle(
@@ -808,8 +1071,11 @@ class _OrderChatPageState extends State<OrderChatPage> {
               ],
             ),
             Text(
-              '$serviceTitle · Harga: ${formatRupiah(amount)}\n'
-              'Tenggat: $deadlineDays Hari',
+              isInquiryMode
+                  ? '$serviceTitle · Estimasi: ${formatRupiah(amount)}\n'
+                      'Belum ada pengajuan pesanan resmi.'
+                  : '$serviceTitle · Harga: ${formatRupiah(amount)}\n'
+                      'Tenggat: $deadlineDays Hari',
               style: const TextStyle(
                 fontSize: 13,
                 height: 18 / 13,
@@ -817,7 +1083,7 @@ class _OrderChatPageState extends State<OrderChatPage> {
                 color: AppColors.textPrimary,
               ),
             ),
-            _buildAgreementActions(currentOrder),
+            _buildAgreementActions(currentOrder, activeListing),
           ],
         ),
       ),
@@ -838,9 +1104,17 @@ class _ProposalDraft {
 }
 
 class _ProposalSheet extends StatefulWidget {
-  const _ProposalSheet({required this.order});
+  const _ProposalSheet({
+    required this.order,
+    this.title = 'Ajukan Penyesuaian Kesepakatan',
+    this.message = 'Usulkan perubahan ruang lingkup, harga tawaran, atau tenggat waktu:',
+    this.confirmLabel = 'Kirim Proposal',
+  });
 
   final EscrowOrderModel order;
+  final String title;
+  final String message;
+  final String confirmLabel;
 
   @override
   State<_ProposalSheet> createState() => _ProposalSheetState();
@@ -877,9 +1151,8 @@ class _ProposalSheetState extends State<_ProposalSheet> {
   @override
   Widget build(BuildContext context) {
     return SakuSheetContent(
-      title: 'Ajukan Penyesuaian Kesepakatan',
-      message:
-          'Usulkan perubahan ruang lingkup, harga tawaran, atau tenggat waktu:',
+      title: widget.title,
+      message: widget.message,
       body: [
         SakuTextField(
           controller: _scopeCtrl,
@@ -898,7 +1171,7 @@ class _ProposalSheetState extends State<_ProposalSheet> {
           keyboardType: TextInputType.number,
         ),
       ],
-      confirmLabel: 'Kirim Proposal',
+      confirmLabel: widget.confirmLabel,
       cancelLabel: 'Batal',
       onConfirm: () {
         final scope = _scopeCtrl.text.trim();

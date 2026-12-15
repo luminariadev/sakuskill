@@ -3,6 +3,7 @@ const validateRequest = require('../../middlewares/validate.middleware');
 const { authenticate } = require('../../middlewares/auth.middleware');
 const {
   createOrderSchema,
+  submitInquirySchema,
   orderIdParamSchema,
   requestCompletionSchema,
   createProposalSchema,
@@ -29,6 +30,10 @@ router.get('/', (req, res, next) => ordersController.listMine(req, res, next));
 
 router.get('/:id', validateRequest(orderIdParamSchema), (req, res, next) =>
   ordersController.getDetail(req, res, next)
+);
+
+router.post('/:id/submit', validateRequest(submitInquirySchema), (req, res, next) =>
+  ordersController.submitInquiry(req, res, next)
 );
 
 router.post('/:id/proposals', validateRequest(createProposalSchema), (req, res, next) =>

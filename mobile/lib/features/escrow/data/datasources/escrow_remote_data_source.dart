@@ -99,8 +99,50 @@ class EscrowRemoteDataSource {
     required int hargaDisepakati,
     required int durasiHari,
     String? catatanKlien,
+    bool isInquiry = false,
   }) async {
     final uri = Uri.parse('$_baseUrl/orders');
+    final combinedScope = (catatanKlien != null && catatanKlien.trim().isNotEmpty)
+        ? '${deskripsiKebutuhan.trim()}\nCatatan: ${catatanKlien.trim()}'
+        : deskripsiKebutuhan.trim();
+
+    final safeScope = isInquiry
+        ? (combinedScope.isEmpty ? 'Diskusi layanan awal' : combinedScope)
+        : (combinedScope.length >= 10
+            ? combinedScope
+            : '$combinedScope (Kebutuhan layanan)');
+
+    final deadline =
+        DateTime.now().toUtc().add(Duration(days: durasiHari < 1 ? 1 : durasiHari));
+
+    final response = await _client
+        .post(
+          uri,
+          headers: await _headers(),
+          body: jsonEncode({
+            'listing_id': listingId,
+            'is_inquiry': isInquiry,
+            'ruang_lingkup': safeScope,
+            'catatan_kebutuhan': safeScope,
+            'harga_kesepakatan': hargaDisepakati,
+            'tenggat_pekerjaan': deadline.toIso8601String(),
+          }),
+        )
+        .timeout(AppConfig.networkTimeout);
+
+    final body = _parseResponse(response, uri);
+    return EscrowOrderModel.fromJson(body['data'] as JsonMap);
+  }
+
+  /// POST /api/v1/orders/:id/submit — ajukan draf diskusi menjadi pesanan resmi.
+  Future<EscrowOrderModel> submitInquiryOrder({
+    required String orderId,
+    required String deskripsiKebutuhan,
+    required int hargaDisepakati,
+    required int durasiHari,
+    String? catatanKlien,
+  }) async {
+    final uri = Uri.parse('$_baseUrl/orders/$orderId/submit');
     final combinedScope = (catatanKlien != null && catatanKlien.trim().isNotEmpty)
         ? '${deskripsiKebutuhan.trim()}\nCatatan: ${catatanKlien.trim()}'
         : deskripsiKebutuhan.trim();
@@ -117,7 +159,6 @@ class EscrowRemoteDataSource {
           uri,
           headers: await _headers(),
           body: jsonEncode({
-            'listing_id': listingId,
             'ruang_lingkup': safeScope,
             'catatan_kebutuhan': safeScope,
             'harga_kesepakatan': hargaDisepakati,

@@ -18,8 +18,10 @@ import '../../../../core/widgets/saku_surfaces.dart';
 import '../../../auth/data/auth_session.dart';
 import '../../../barter/data/models/barter_model.dart';
 import '../../../chat/presentation/pages/inbox_page.dart';
+import '../../../escrow/data/datasources/escrow_remote_data_source.dart';
 import '../../../escrow/data/models/escrow_order_model.dart';
 import '../../../escrow/presentation/pages/incoming_order_page.dart';
+import '../../../escrow/presentation/widgets/cancel_order_sheet.dart';
 
 /// Figma "9 · Aktivitas saya" — tab Aktivitas.
 class ActivityPage extends StatefulWidget {
@@ -49,10 +51,14 @@ class _ActivityPageState extends State<ActivityPage> {
     if (cachedOrders.isNotEmpty || cachedBarters.isNotEmpty) {
       final normUid = (uid ?? '').trim().toLowerCase();
       _customerOrders = cachedOrders
-          .where((o) => (o.pelangganId ?? '').trim().toLowerCase() == normUid)
+          .where((o) =>
+              !o.isInquiry &&
+              (o.pelangganId ?? '').trim().toLowerCase() == normUid)
           .toList(growable: false);
       _providerOrders = cachedOrders
-          .where((o) => (o.penyediaId ?? '').trim().toLowerCase() == normUid)
+          .where((o) =>
+              !o.isInquiry &&
+              (o.penyediaId ?? '').trim().toLowerCase() == normUid)
           .toList(growable: false);
       _liveBarters = cachedBarters;
       _loadOrders(silent: true);
@@ -98,10 +104,14 @@ class _ActivityPageState extends State<ActivityPage> {
         final allOrders = allRes.data as List<EscrowOrderModel>;
         final normUid = (uid ?? '').trim().toLowerCase();
         final custList = allOrders
-            .where((o) => (o.pelangganId ?? '').trim().toLowerCase() == normUid)
+            .where((o) =>
+                !o.isInquiry &&
+                (o.pelangganId ?? '').trim().toLowerCase() == normUid)
             .toList(growable: false);
         final provList = allOrders
-            .where((o) => (o.penyediaId ?? '').trim().toLowerCase() == normUid)
+            .where((o) =>
+                !o.isInquiry &&
+                (o.penyediaId ?? '').trim().toLowerCase() == normUid)
             .toList(growable: false);
 
         InboxPage.updateCache(
@@ -139,6 +149,38 @@ class _ActivityPageState extends State<ActivityPage> {
         escrowRepository: AppScope.of(context).escrowRepository,
       ),
     );
+  }
+
+  Future<void> _cancelOrderFromActivity(EscrowOrderModel order) async {
+    final reason = await showCancelOrderSheet(context);
+    if (reason == null || !mounted) return;
+    final repo = AppScope.of(context).escrowRepository;
+    try {
+      await repo.cancelOrder(order.orderId, alasan: reason);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Pesanan berhasil dibatalkan.'),
+          backgroundColor: Colors.green.shade700,
+        ),
+      );
+      await _reloadAfterNavigation();
+    } on EscrowException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message), backgroundColor: Colors.red.shade700),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            friendlyErrorMessage(e, fallback: 'Gagal membatalkan pesanan.'),
+          ),
+          backgroundColor: Colors.red.shade700,
+        ),
+      );
+    }
   }
 
   void _openOrder(EscrowOrderModel order, {required bool asProvider}) {
@@ -252,6 +294,9 @@ class _ActivityPageState extends State<ActivityPage> {
             actionLabel: _actionTextFor(item, asProvider: true),
             onPrimaryTap: () => _openOrder(item, asProvider: true),
             onChatTap: () => go(AppRoutes.orderChat, arguments: item),
+            onCancelTap: item.isPaymentExpired && !item.bolehLanjutInProgress
+                ? () => _cancelOrderFromActivity(item)
+                : null,
           ),
         for (final item in _customerOrders)
           _LiveOrderCard(
@@ -261,6 +306,17 @@ class _ActivityPageState extends State<ActivityPage> {
             actionLabel: _actionTextFor(item, asProvider: false),
             onPrimaryTap: () => _openOrder(item, asProvider: false),
             onChatTap: () => go(AppRoutes.orderChat, arguments: item),
+            onCancelTap: !item.bolehLanjutInProgress &&
+                    const {
+                      'requested',
+                      'submitted',
+                      'diajukan',
+                      'negotiating',
+                      'accepted',
+                      'disepakati',
+                    }.contains(item.statusKode.toLowerCase())
+                ? () => _cancelOrderFromActivity(item)
+                : null,
           ),
       ] else
         const SakuCard(
@@ -678,6 +734,7 @@ class _LiveOrderCard extends StatelessWidget {
     required this.actionLabel,
     required this.onPrimaryTap,
     required this.onChatTap,
+    this.onCancelTap,
   });
 
   final EscrowOrderModel order;
@@ -686,6 +743,7 @@ class _LiveOrderCard extends StatelessWidget {
   final String actionLabel;
   final VoidCallback onPrimaryTap;
   final VoidCallback onChatTap;
+  final VoidCallback? onCancelTap;
 
   bool _hasEscrowFunded() {
     final s = order.statusKode.toLowerCase();
@@ -753,9 +811,16 @@ class _LiveOrderCard extends StatelessWidget {
             ? 'Pembayaran diterima · Silakan mulai mengerjakan'
             : 'Pembayaran berhasil · Menunggu penyedia mulai mengerjakan';
       }
+      final countdown = formatPaymentCountdown(
+        order.detikSisaBayar,
+        order.batasPembayaran,
+      );
+      if (order.isPaymentExpired) {
+        return 'Batas waktu pembayaran 24 jam telah berakhir';
+      }
       return asProvider
-          ? 'Menunggu pelanggan menyelesaikan pembayaran'
-          : 'Kesepakatan disetujui · Lanjutkan pembayaran';
+          ? 'Menunggu pembayaran pelanggan · Sisa $countdown (batal otomatis bila lewat 24 jam)'
+          : 'Disepakati · Batas bayar $countdown (batal otomatis bila lewat 24 jam)';
     }
 
     return asProvider
@@ -850,6 +915,21 @@ class _LiveOrderCard extends StatelessWidget {
               ),
             ],
           ),
+          if (onCancelTap != null)
+            SizedBox(
+              width: double.infinity,
+              child: TextButton(
+                onPressed: onCancelTap,
+                style: TextButton.styleFrom(
+                  foregroundColor: Colors.red.shade700,
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                ),
+                child: const Text(
+                  'Batalkan Pesanan',
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ),
         ],
       ),
     );

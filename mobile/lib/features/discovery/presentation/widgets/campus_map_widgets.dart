@@ -16,8 +16,8 @@ import '../../domain/entities/service_listing.dart';
 import 'service_card.dart';
 
 /// Membuka ruang chat order asli berdasarkan [listing]:
-/// 1. Cari order aktif milik pengguna untuk `listing.id` (atau nama penyedia).
-/// 2. Jika belum ada, buat pesanan awal (`requested`) di backend agar room chat tersimpan.
+/// 1. Cari order/diskusi aktif milik pengguna untuk `listing.id`.
+/// 2. Jika belum ada, buka ruang chat pra-order tanpa membuat pengajuan otomatis.
 Future<void> openDirectOrderChat(
   BuildContext context,
   ServiceListing listing,
@@ -38,9 +38,7 @@ Future<void> openDirectOrderChat(
     final allOrders = allRes.data;
     const terminalStatuses = {'completed', 'rejected', 'cancelled'};
 
-    // Hanya pesanan aktif untuk JASA INI. Dulu pesanan lain dengan nama
-    // penyedia yang sama juga dianggap cocok, sehingga chat "desain baju"
-    // membuka draft "Desain Banner UMKM" milik penyedia yang sama.
+    // Cari order atau diskusi aktif untuk JASA INI.
     final active = allOrders.where(
       (o) => !terminalStatuses.contains(o.statusKode.toLowerCase()),
     );
@@ -51,23 +49,12 @@ Future<void> openDirectOrderChat(
       }
     }
 
-    if (targetOrder == null && !listing.offerType.acceptsPayment) {
+    if (targetOrder == null &&
+        !listing.offerType.acceptsPayment &&
+        !listing.isRequest) {
       if (navigator.canPop()) navigator.pop();
       navigator.pushNamed(AppRoutes.proposeBarter, arguments: listing);
       return;
-    }
-
-    if (targetOrder == null && listing.id.isNotEmpty) {
-      final createdRes = await repo.createOrder(
-        listingId: listing.id,
-        deskripsiKebutuhan: 'Diskusi brief awal: ${listing.title}',
-        hargaDisepakati: listing.price?.round() ?? 50000,
-        durasiHari: listing.deliveryDays ?? 3,
-        catatanKlien: 'Memulai diskusi melalui Chat Langsung.',
-      );
-      if (!createdRes.isFallback) {
-        targetOrder = createdRes.data;
-      }
     }
   } on EscrowException catch (e) {
     if (navigator.canPop()) navigator.pop();

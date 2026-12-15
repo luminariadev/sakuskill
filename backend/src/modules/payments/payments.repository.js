@@ -16,6 +16,7 @@ class PaymentsRepository {
       SELECT
         o.order_id, o.listing_id, o.pelanggan_id, o.penyedia_id,
         o.snapshot_judul, o.harga_kesepakatan, o.status_pesanan, o.status_kode,
+        o.batas_pembayaran, o.alasan_pembatalan,
         up.nama AS nama_pelanggan, up.email AS email_pelanggan,
         uj.nama AS nama_penyedia, uj.email AS email_penyedia
       FROM orders o
@@ -25,6 +26,36 @@ class PaymentsRepository {
     `;
     const { rows } = await db.query(sql, [orderId]);
     return rows[0] || null;
+  }
+
+  async expireOrderIfPaymentDeadlinePassed(orderId) {
+    const { rows } = await db.query(
+      `UPDATE orders o
+       SET status_pesanan = 'Dibatalkan',
+           status_kode = 'cancelled',
+           alasan_pembatalan = COALESCE(o.alasan_pembatalan, 'Batas waktu pembayaran 24 jam telah berakhir.'),
+           diubah_pada = NOW()
+       WHERE o.order_id = $1
+         AND o.status_kode = 'accepted'
+         AND o.batas_pembayaran IS NOT NULL
+         AND o.batas_pembayaran <= NOW()
+         AND NOT EXISTS (
+           SELECT 1 FROM payments p WHERE p.order_id = o.order_id AND p.status_kode = 'success'
+         )
+       RETURNING order_id, pelanggan_id`,
+      [orderId]
+    );
+    if (rows.length > 0) {
+      await this.writeAuditLog({
+        aktorId: rows[0].pelanggan_id,
+        aksi: 'AUTO_CANCEL_PAYMENT_TIMEOUT_24H',
+        objekId: orderId,
+        statusSebelum: 'accepted',
+        statusSesudah: 'cancelled',
+      });
+      return true;
+    }
+    return false;
   }
 
   async findByOrderId(orderId) {

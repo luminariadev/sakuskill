@@ -39,6 +39,15 @@ abstract class EscrowRepository {
     required int hargaDisepakati,
     required int durasiHari,
     String? catatanKlien,
+    bool isInquiry = false,
+  });
+
+  Future<EscrowActionResult<EscrowOrderModel>> submitInquiryOrder({
+    required String orderId,
+    required String deskripsiKebutuhan,
+    required int hargaDisepakati,
+    required int durasiHari,
+    String? catatanKlien,
   });
 
   Future<EscrowActionResult<EscrowOrderModel>> submitProposal({

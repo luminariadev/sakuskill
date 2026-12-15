@@ -71,6 +71,9 @@ class EscrowOrderModel {
     this.lastMessageText,
     this.lastMessageSenderId,
     this.lastMessageAt,
+    this.isInquiry = false,
+    this.batasPembayaran,
+    this.detikSisaBayar,
   });
 
   final String orderId;
@@ -136,6 +139,17 @@ class EscrowOrderModel {
   final String? lastMessageText;
   final String? lastMessageSenderId;
   final DateTime? lastMessageAt;
+
+  // Mode Diskusi Awal (Chat Penyedia) & Batas Waktu Bayar 24 Jam
+  final bool isInquiry;
+  final DateTime? batasPembayaran;
+  final int? detikSisaBayar;
+
+  bool get isPaymentExpired =>
+      statusKode.toLowerCase() == 'accepted' &&
+      batasPembayaran != null &&
+      ((detikSisaBayar != null && detikSisaBayar! <= 0) ||
+          batasPembayaran!.isBefore(DateTime.now()));
 
   /// Helper untuk menentukan peran pengguna saat ini pada transaksi ini.
   bool adalahPelanggan(String currentUserId) =>
@@ -265,6 +279,13 @@ class EscrowOrderModel {
         json['tenggat']) as String?;
     final parsedTenggat =
         rawTenggat != null ? DateTime.tryParse(rawTenggat) : null;
+
+    final paymentDeadline = json['payment_deadline'] as Map<String, dynamic>?;
+    final rawPayDue =
+        (paymentDeadline?['batas_pembayaran'] ?? json['batas_pembayaran'])
+            ?.toString();
+    final parsedPayDue =
+        rawPayDue != null ? DateTime.tryParse(rawPayDue) : null;
 
     final now = DateTime.now();
     final isTerminal = const {
@@ -415,6 +436,10 @@ class EscrowOrderModel {
                 ?.toString() ??
             '',
       ),
+      isInquiry: (json['is_inquiry'] as bool?) ?? false,
+      batasPembayaran: parsedPayDue,
+      detikSisaBayar: (paymentDeadline?['detik_tersisa'] as num?)?.toInt() ??
+          parsedPayDue?.difference(now).inSeconds.clamp(0, 86400),
     );
   }
 
@@ -457,6 +482,9 @@ class EscrowOrderModel {
     String? lastMessageText,
     String? lastMessageSenderId,
     DateTime? lastMessageAt,
+    bool? isInquiry,
+    DateTime? batasPembayaran,
+    int? detikSisaBayar,
   }) {
     return EscrowOrderModel(
       orderId: orderId ?? this.orderId,
@@ -499,6 +527,9 @@ class EscrowOrderModel {
       lastMessageText: lastMessageText ?? this.lastMessageText,
       lastMessageSenderId: lastMessageSenderId ?? this.lastMessageSenderId,
       lastMessageAt: lastMessageAt ?? this.lastMessageAt,
+      isInquiry: isInquiry ?? this.isInquiry,
+      batasPembayaran: batasPembayaran ?? this.batasPembayaran,
+      detikSisaBayar: detikSisaBayar ?? this.detikSisaBayar,
     );
   }
 }

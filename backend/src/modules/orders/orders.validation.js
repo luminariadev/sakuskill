@@ -3,6 +3,60 @@ const { z } = require('zod');
 const createOrderSchema = z.object({
   body: z.object({
     listing_id: z.string({ required_error: 'listing_id wajib diisi.' }).uuid('Format listing_id harus berupa UUID.'),
+    is_inquiry: z.boolean().optional().default(false),
+    ruang_lingkup: z
+      .string()
+      .trim()
+      .min(1, 'Kesepakatan ruang lingkup (scope) wajib diisi.')
+      .max(3000, 'Ruang lingkup maksimal 3000 karakter.')
+      .optional(),
+    catatan_kebutuhan: z
+      .string()
+      .trim()
+      .min(1, 'Catatan kebutuhan / scope wajib diisi.')
+      .max(3000)
+      .optional(),
+    harga_kesepakatan: z.coerce
+      .number()
+      .min(0, 'Harga kesepakatan tidak boleh negatif.')
+      .max(100000000)
+      .optional(),
+    tenggat_pekerjaan: z
+      .string()
+      .refine((val) => !Number.isNaN(Date.parse(val)), {
+        message: 'Format tenggat_pekerjaan (deadline) tidak valid.',
+      })
+      .optional(),
+  }).superRefine((data, ctx) => {
+    const scope = (data.ruang_lingkup || data.catatan_kebutuhan || '').trim();
+    if (!scope) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['ruang_lingkup'],
+        message: 'Wajib mengisi ruang_lingkup (scope) atau catatan_kebutuhan pekerjaan.',
+      });
+    } else if (!data.is_inquiry && scope.length < 10) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['ruang_lingkup'],
+        message: 'Kesepakatan ruang lingkup (scope) minimal 10 karakter.',
+      });
+    }
+    if (!data.is_inquiry && !data.tenggat_pekerjaan) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['tenggat_pekerjaan'],
+        message: 'tenggat_pekerjaan (deadline) wajib diisi (format ISO-8601 / YYYY-MM-DD).',
+      });
+    }
+  }),
+});
+
+const submitInquirySchema = z.object({
+  params: z.object({
+    id: z.string().uuid('Format ID order harus berupa UUID yang valid.'),
+  }),
+  body: z.object({
     ruang_lingkup: z
       .string()
       .trim()
@@ -239,6 +293,7 @@ const decideTimeExtensionSchema = z.object({
 
 module.exports = {
   createOrderSchema,
+  submitInquirySchema,
   orderIdParamSchema,
   requestCompletionSchema,
   createProposalSchema,

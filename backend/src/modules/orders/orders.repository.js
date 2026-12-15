@@ -11,6 +11,63 @@ class OrdersRepository {
     return rows[0] || null;
   }
 
+  async findActiveOrderForListing(pelangganId, listingId, { onlyInquiry = false } = {}) {
+    const sql = `
+      SELECT order_id
+      FROM orders
+      WHERE pelanggan_id = $1
+        AND listing_id = $2
+        AND status_kode NOT IN ('completed', 'rejected', 'cancelled')
+        ${onlyInquiry ? 'AND is_inquiry = TRUE' : ''}
+      ORDER BY dibuat_pada DESC
+      LIMIT 1;
+    `;
+    const { rows } = await db.query(sql, [pelangganId, listingId]);
+    if (!rows.length) return null;
+    return this.findById(rows[0].order_id);
+  }
+
+  async expireOverdueUnpaidOrders({ orderId = null, userId = null } = {}) {
+    const params = [];
+    const extra = [];
+    if (orderId) {
+      params.push(orderId);
+      extra.push(`o.order_id = $${params.length}`);
+    }
+    if (userId) {
+      params.push(userId);
+      extra.push(`(o.pelanggan_id = $${params.length} OR o.penyedia_id = $${params.length})`);
+    }
+    const extraSql = extra.length ? `AND ${extra.join(' AND ')}` : '';
+    const sql = `
+      UPDATE orders o
+      SET status_pesanan = 'Dibatalkan',
+          status_kode = 'cancelled',
+          alasan_pembatalan = COALESCE(o.alasan_pembatalan, 'Batas waktu pembayaran 24 jam telah berakhir.'),
+          diubah_pada = NOW()
+      WHERE o.status_kode = 'accepted'
+        AND o.batas_pembayaran IS NOT NULL
+        AND o.batas_pembayaran <= NOW()
+        AND NOT EXISTS (
+          SELECT 1 FROM payments p
+          WHERE p.order_id = o.order_id AND p.status_kode = 'success'
+        )
+        ${extraSql}
+      RETURNING o.order_id, o.pelanggan_id;
+    `;
+    const { rows } = await db.query(sql, params);
+    for (const row of rows) {
+      await this.writeAuditLog({
+        aktorId: row.pelanggan_id,
+        aksi: 'AUTO_CANCEL_PAYMENT_TIMEOUT_24H',
+        objekId: row.order_id,
+        statusSebelum: 'accepted',
+        statusSesudah: 'cancelled',
+      });
+    }
+    return rows;
+  }
+
   async createOrder({
     listingId,
     pelangganId,
@@ -21,15 +78,16 @@ class OrdersRepository {
     ruangLingkup,
     hargaKesepakatan,
     tenggatPekerjaan,
+    isInquiry = false,
   }) {
     const sql = `
       INSERT INTO orders (
         listing_id, pelanggan_id, penyedia_id,
         snapshot_judul, snapshot_harga, snapshot_ketentuan,
         catatan_kebutuhan, ruang_lingkup, harga_kesepakatan, tenggat_pekerjaan,
-        status_pesanan, status_kode
+        status_pesanan, status_kode, is_inquiry
       )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
       RETURNING order_id;
     `;
     const { rows } = await db.query(sql, [
@@ -43,10 +101,28 @@ class OrdersRepository {
       ruangLingkup,
       hargaKesepakatan,
       tenggatPekerjaan,
-      'Diajukan',
-      'requested',
+      isInquiry ? 'Dalam Negosiasi' : 'Diajukan',
+      isInquiry ? 'negotiating' : 'requested',
+      Boolean(isInquiry),
     ]);
     return this.findById(rows[0].order_id);
+  }
+
+  async upgradeInquiryToOrder(orderId, { ruangLingkup, hargaKesepakatan, tenggatPekerjaan }) {
+    await db.query(
+      `UPDATE orders
+       SET is_inquiry = FALSE,
+           ruang_lingkup = $1,
+           catatan_kebutuhan = $1,
+           harga_kesepakatan = COALESCE($2, harga_kesepakatan),
+           tenggat_pekerjaan = COALESCE($3, tenggat_pekerjaan),
+           status_pesanan = 'Diajukan',
+           status_kode = 'requested',
+           diubah_pada = NOW()
+       WHERE order_id = $4`,
+      [ruangLingkup, hargaKesepakatan ?? null, tenggatPekerjaan ?? null, orderId]
+    );
+    return this.findById(orderId);
   }
 
   /** Bentuk yang dibaca aplikasi: { batas_maksimal, telah_digunakan, sisa_kesempatan, ... } */
@@ -122,6 +198,10 @@ class OrdersRepository {
         o.batas_revisi,
         o.catatan_revisi_terakhir,
         o.revisi_diminta_pada,
+        o.is_inquiry,
+        o.batas_pembayaran,
+        GREATEST(0, COALESCE(EXTRACT(EPOCH FROM (o.batas_pembayaran - NOW()))::int, 0)) AS detik_sisa_bayar_server,
+        (o.status_kode = 'accepted' AND o.batas_pembayaran IS NOT NULL AND o.batas_pembayaran <= NOW()) AS payment_expired_server,
         o.dibuat_pada,
         o.diubah_pada,
         up.nama AS nama_pelanggan,
@@ -190,6 +270,15 @@ class OrdersRepository {
       active_time_extension: extensions[0] || null,
       deliverable: this._buildDeliverable(order),
       revisi: this._buildRevisi(order),
+      is_inquiry: Boolean(order.is_inquiry),
+      batas_pembayaran: order.batas_pembayaran || null,
+      payment_deadline: order.batas_pembayaran
+        ? {
+            batas_pembayaran: order.batas_pembayaran,
+            detik_tersisa: Number(order.detik_sisa_bayar_server ?? 0),
+            sudah_kedaluwarsa: Boolean(order.payment_expired_server),
+          }
+        : null,
       sla: {
         tenggat: order.tenggat_pekerjaan,
         detik_tersisa: Number(order.detik_tersisa_server ?? 0),
@@ -222,6 +311,9 @@ class OrdersRepository {
       '  o.catatan_kebutuhan, o.tautan_berkas, o.catatan_penyedia, o.mockup_url,',
       '  o.deliverable_dikirim_pada, o.dikonfirmasi_selesai_pada,',
       '  o.revisi_terpakai, o.batas_revisi, o.catatan_revisi_terakhir, o.revisi_diminta_pada,',
+      '  o.is_inquiry, o.batas_pembayaran,',
+      '  GREATEST(0, COALESCE(EXTRACT(EPOCH FROM (o.batas_pembayaran - NOW()))::int, 0)) AS detik_sisa_bayar_server,',
+      '  (o.status_kode = \'accepted\' AND o.batas_pembayaran IS NOT NULL AND o.batas_pembayaran <= NOW()) AS payment_expired_server,',
       '  o.harga_kesepakatan, o.tenggat_pekerjaan,',
       '  o.status_pesanan, o.status_kode, o.dibuat_pada, o.diubah_pada,',
       '  up.nama AS nama_pelanggan, uj.nama AS nama_penyedia,',
@@ -269,6 +361,15 @@ class OrdersRepository {
       const isPaid = row.payment_status_kode === 'success';
       return {
         ...row,
+        is_inquiry: Boolean(row.is_inquiry),
+        batas_pembayaran: row.batas_pembayaran || null,
+        payment_deadline: row.batas_pembayaran
+          ? {
+              batas_pembayaran: row.batas_pembayaran,
+              detik_tersisa: Number(row.detik_sisa_bayar_server ?? 0),
+              sudah_kedaluwarsa: Boolean(row.payment_expired_server),
+            }
+          : null,
         unread_count: Number(row.unread_count || 0),
         revisi: this._buildRevisi(row),
         jumlah_pesan: Number(row.jumlah_pesan || 0),
@@ -367,6 +468,7 @@ class OrdersRepository {
           catatan_penyedia = COALESCE($10, catatan_penyedia),
           mockup_url = COALESCE($11, mockup_url),
           deliverable_dikirim_pada = CASE WHEN $12::boolean THEN NOW() ELSE deliverable_dikirim_pada END,
+          batas_pembayaran = CASE WHEN $13::boolean THEN NOW() + INTERVAL '24 hours' ELSE batas_pembayaran END,
           diubah_pada = NOW()
       WHERE order_id = $8;
     `;
@@ -383,6 +485,7 @@ class OrdersRepository {
       catatanPenyedia ?? null,
       mockupUrl ?? null,
       Boolean(markDeliverableNow),
+      Boolean(statusKode === 'accepted'),
     ]);
 
     if (statusKode === 'accepted') {

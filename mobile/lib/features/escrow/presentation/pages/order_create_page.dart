@@ -16,13 +16,31 @@ import '../../../../core/widgets/saku_surfaces.dart';
 import '../../../auth/data/auth_session.dart';
 import '../../../discovery/domain/entities/service_listing.dart';
 import '../../data/datasources/escrow_remote_data_source.dart';
+import '../../data/models/escrow_order_model.dart';
+
+/// Argumen opsional untuk [OrderCreatePage] agar thread diskusi awal
+/// (`isInquiry`) dapat langsung dinaikkan menjadi pengajuan pesanan resmi.
+class OrderCreateArgs {
+  const OrderCreateArgs({required this.listing, this.existingOrder});
+
+  final ServiceListing listing;
+  final EscrowOrderModel? existingOrder;
+}
 
 /// Figma "11 · Buat pesanan jasa" (sisi klien).
 class OrderCreatePage extends StatefulWidget {
-  const OrderCreatePage({super.key, this.listing});
+  const OrderCreatePage({
+    super.key,
+    this.listing,
+    this.existingOrder,
+  });
 
   /// Layanan yang dipesan; null = data demo pesanan #SK-091 (widget test).
   final ServiceListing? listing;
+
+  /// Thread diskusi awal (`isInquiry == true`) yang akan ditingkatkan menjadi
+  /// pengajuan pesanan resmi tanpa membuat transaksi ganda.
+  final EscrowOrderModel? existingOrder;
 
   @override
   State<OrderCreatePage> createState() => _OrderCreatePageState();
@@ -100,13 +118,24 @@ class _OrderCreatePageState extends State<OrderCreatePage> {
     ];
 
     try {
-      final result = await repo.createOrder(
-        listingId: listing?.id ?? 'listing-demo-091',
-        deskripsiKebutuhan: _title.text.trim(),
-        hargaDisepakati: price,
-        durasiHari: _parseDurationDays(),
-        catatanKlien: noteParts.isEmpty ? null : noteParts.join('\n'),
-      );
+      final inquiry = widget.existingOrder;
+      final result = (inquiry != null &&
+              inquiry.isInquiry &&
+              inquiry.orderId.isNotEmpty)
+          ? await repo.submitInquiryOrder(
+              orderId: inquiry.orderId,
+              deskripsiKebutuhan: _title.text.trim(),
+              hargaDisepakati: price,
+              durasiHari: _parseDurationDays(),
+              catatanKlien: noteParts.isEmpty ? null : noteParts.join('\n'),
+            )
+          : await repo.createOrder(
+              listingId: listing?.id ?? 'listing-demo-091',
+              deskripsiKebutuhan: _title.text.trim(),
+              hargaDisepakati: price,
+              durasiHari: _parseDurationDays(),
+              catatanKlien: noteParts.isEmpty ? null : noteParts.join('\n'),
+            );
 
       if (!mounted) return;
 

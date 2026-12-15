@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/config/app_config.dart';
+import '../../../../core/di/app_dependencies.dart';
 import '../../../../core/navigation/app_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimens.dart';
@@ -13,6 +14,8 @@ import '../../../../core/widgets/saku_buttons.dart';
 import '../../../../core/widgets/saku_screen.dart';
 import '../../../../core/widgets/saku_surfaces.dart';
 import '../../../auth/data/auth_session.dart';
+import '../../../escrow/data/models/escrow_order_model.dart';
+import '../../../escrow/presentation/pages/order_create_page.dart';
 import '../../domain/entities/service_listing.dart';
 import '../widgets/campus_map_widgets.dart';
 import '../widgets/discovery_filters.dart';
@@ -471,11 +474,97 @@ class _ActionBar extends StatelessWidget {
         onPressed: () {
           if (listing.isRequest) {
             openDirectOrderChat(context, listing);
+          } else if (route == AppRoutes.orderService) {
+            _handleCreateOrderTap(context, listing);
           } else {
             go(route);
           }
         },
       ),
     );
+  }
+
+  Future<void> _handleCreateOrderTap(
+    BuildContext context,
+    ServiceListing listing,
+  ) async {
+    final navigator = Navigator.of(context);
+    if (AppConfig.useMockData ||
+        !AuthSession.instance.isLoggedIn ||
+        listing.id.isEmpty) {
+      navigator.pushNamed(AppRoutes.orderService, arguments: listing);
+      return;
+    }
+
+    final repo = AppScope.of(context).escrowRepository;
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const Center(child: CircularProgressIndicator()),
+    );
+
+    EscrowOrderModel? existingActive;
+    try {
+      final res = await repo.fetchMyOrders(peran: 'pelanggan');
+      if (!res.isFallback) {
+        const terminalStatuses = {'completed', 'rejected', 'cancelled'};
+        for (final o in res.data) {
+          if (o.listingId == listing.id &&
+              !terminalStatuses.contains(o.statusKode.toLowerCase())) {
+            existingActive = o;
+            break;
+          }
+        }
+      }
+    } catch (_) {
+      // Abaikan gangguan sementara, lanjut ke formulir pesan
+    }
+
+    if (navigator.canPop()) navigator.pop();
+    if (!context.mounted) return;
+
+    if (existingActive == null) {
+      navigator.pushNamed(AppRoutes.orderService, arguments: listing);
+      return;
+    }
+
+    if (existingActive.isInquiry) {
+      navigator.pushNamed(
+        AppRoutes.orderService,
+        arguments: OrderCreateArgs(
+          listing: listing,
+          existingOrder: existingActive,
+        ),
+      );
+      return;
+    }
+
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Pesanan Aktif Sudah Ada'),
+        content: Text(
+          'Anda sudah memiliki pesanan aktif ${existingActive!.kodePesanan} '
+          '(${existingActive.statusPesanan}) untuk layanan ini.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop('new'),
+            child: const Text('Buat Baru'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop('existing'),
+            child: const Text('Buka Pesanan Aktif'),
+          ),
+        ],
+      ),
+    );
+
+    if (!context.mounted || choice == null) return;
+    if (choice == 'existing') {
+      navigator.pushNamed(AppRoutes.orderChat, arguments: existingActive);
+    } else if (choice == 'new') {
+      navigator.pushNamed(AppRoutes.orderService, arguments: listing);
+    }
   }
 }

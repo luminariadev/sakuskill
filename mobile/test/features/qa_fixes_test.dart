@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,6 +10,7 @@ import 'package:sakuskill/core/config/app_config.dart';
 import 'package:sakuskill/core/di/app_dependencies.dart';
 import 'package:sakuskill/core/navigation/app_router.dart';
 import 'package:sakuskill/core/state/account_finance_store.dart';
+import 'package:sakuskill/core/utils/attachment_handler.dart';
 import 'package:sakuskill/core/utils/formatters.dart';
 import 'package:sakuskill/core/widgets/saku_form.dart';
 import 'package:sakuskill/core/widgets/saku_transaction.dart';
@@ -1418,6 +1420,145 @@ void main() {
     await tester.tap(find.byKey(const Key('map-next-card')));
     await tester.pumpAndSettle();
     expect(find.textContaining('2 dari '), findsOneWidget);
+  });
+
+  testWidgets(
+      'PinnedChatScaffold composer pakai hint singkat & file dokumen bisa diunduh/buka',
+      (tester) async {
+    String? savedName;
+    AttachmentHandler.debugSaveOverride = (att) async {
+      savedName = att.name;
+      return 'Download/SakuSkill/${att.name}';
+    };
+    addTearDown(() => AttachmentHandler.debugSaveOverride = null);
+
+    final doc = ChatAttachment.fromBytes(
+      name: 'Leaflet_SakuSkill.pdf',
+      mime: 'application/pdf',
+      bytes: Uint8List.fromList(utf8.encode('%PDF-1.4 dummy')),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PinnedChatScaffold(
+          header: const Text('Bianca'),
+          agreementCard: const SizedBox.shrink(),
+          messages: [
+            ChatMessage(
+              text: '',
+              time: '11:50 WIB',
+              attachment: doc,
+            ),
+          ],
+          onSendMessage: (_) async => true,
+          onAttach: (_) async => true,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Ketik pesan...'), findsOneWidget);
+    expect(find.text('Ketik pesan kesepakatan...'), findsNothing);
+    expect(find.byKey(const Key('chat-attachment-file')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('chat-attachment-file')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('attachment-action-open')), findsOneWidget);
+    expect(find.byKey(const Key('attachment-action-download')), findsOneWidget);
+    expect(find.byKey(const Key('attachment-action-copy')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('attachment-action-download')));
+    await tester.pumpAndSettle();
+
+    expect(savedName, 'Leaflet_SakuSkill.pdf');
+    expect(
+      find.textContaining('Download/SakuSkill/Leaflet_SakuSkill.pdf'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets(
+      'OrderChatPage mode inquiry pra-order tampilkan DISKUSI LAYANAN tanpa auto-draft',
+      (tester) async {
+    const listing = ServiceListing(
+      id: 'lst-ngaji-1',
+      title: 'Mengajar Ngaji',
+      description: 'Mengajar ngaji anak SD',
+      offerType: OfferType.paid,
+      providerName: 'Bianca',
+      providerId: 'prov-bianca',
+      skillName: 'Bimbingan Belajar',
+      category: 'Akademik',
+      price: 25000,
+      deliveryDays: 3,
+    );
+
+    await tester.pumpWidget(
+      AppScope(
+        dependencies: AppDependencies.offline(),
+        child: const MaterialApp(
+          home: OrderChatPage(listing: listing),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('DISKUSI LAYANAN'), findsOneWidget);
+    expect(find.text('BELUM DIAJUKAN'), findsOneWidget);
+    expect(find.byKey(const Key('chat-submit-inquiry')), findsOneWidget);
+    expect(find.text('DRAFT KESEPAKATAN'), findsNothing);
+  });
+
+  testWidgets(
+      'OrderChatPage pada status accepted belum dibayar tampilkan batas 24 jam & Batalkan Pesanan',
+      (tester) async {
+    AuthSession.instance.save(
+      token: 'tok',
+      id: 'cust-1',
+      name: 'Pelanggan Uji',
+      userEmail: 'cust@example.com',
+      userRole: 'Pelanggan',
+    );
+    addTearDown(AuthSession.instance.clear);
+
+    final order = EscrowOrderModel.fromJson({
+      'order_id': 'ord-unpaid-24h',
+      'kode_pesanan': 'ORD-FF6232C8',
+      'pelanggan_id': 'cust-1',
+      'penyedia_id': 'prov-1',
+      'nama_pelanggan': 'Pelanggan Uji',
+      'nama_penyedia': 'Faradiba',
+      'snapshot_judul': 'Desain Logo',
+      'harga_kesepakatan': 40000,
+      'status_kode': 'accepted',
+      'status_pesanan': 'Disepakati',
+      'is_inquiry': false,
+      'batas_pembayaran':
+          DateTime.now().add(const Duration(hours: 23)).toUtc().toIso8601String(),
+      'payment_deadline': {
+        'batas_pembayaran':
+            DateTime.now().add(const Duration(hours: 23)).toUtc().toIso8601String(),
+        'detik_tersisa': 23 * 3600,
+        'sudah_kedaluwarsa': false,
+      },
+    });
+
+    await tester.pumpWidget(
+      AppScope(
+        dependencies: AppDependencies.offline(),
+        child: MaterialApp(
+          home: OrderChatPage(order: order),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('chat-payment-deadline-banner')), findsOneWidget);
+    expect(find.textContaining('24 jam'), findsOneWidget);
+    expect(find.byKey(const Key('chat-agree')), findsOneWidget);
+    expect(find.byKey(const Key('chat-cancel-unpaid')), findsOneWidget);
+    expect(find.text('Ajukan Penyesuaian Harga / Tenggat'), findsNothing);
   });
 }
 

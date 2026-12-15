@@ -20,6 +20,7 @@ import '../../../auth/data/auth_session.dart';
 import '../../data/datasources/escrow_remote_data_source.dart';
 import '../../data/models/escrow_order_model.dart';
 import '../../data/models/escrow_payment_model.dart';
+import '../widgets/cancel_order_sheet.dart';
 
 /// Figma "14 · Pembayaran escrow" (simulasi — tidak ada uang sungguhan).
 class EscrowPaymentPage extends StatefulWidget {
@@ -338,6 +339,9 @@ class _EscrowPaymentPageState extends State<EscrowPaymentPage> {
       if (e.code == 'INVALID_ORDER_STATE_FOR_PAYMENT') {
         errorMessage =
             'Pesanan harus disetujui penyedia terlebih dahulu sebelum dibayar.';
+      } else if (e.code == 'PAYMENT_DEADLINE_EXPIRED') {
+        errorMessage =
+            'Batas waktu pembayaran 24 jam telah berakhir dan pesanan dibatalkan otomatis.';
       } else if (e.code == 'FORBIDDEN_ONLY_CUSTOMER') {
         errorMessage =
             'Hanya pelanggan yang membuat pesanan yang dapat melakukan pembayaran.';
@@ -470,6 +474,41 @@ class _EscrowPaymentPageState extends State<EscrowPaymentPage> {
       );
     }
 
+    final bool isClosedOrExpired = !AppConfig.useMockData &&
+        currentOrder != null &&
+        (currentOrder.isPaymentExpired ||
+            currentOrder.statusKode.toLowerCase() == 'cancelled' ||
+            currentOrder.statusKode.toLowerCase() == 'rejected');
+
+    if (isClosedOrExpired) {
+      return SakuScreen(
+        background: AppColors.canvasLight,
+        showBack: true,
+        children: [
+          const PageHeader('Pembayaran\nRekening Bersama'),
+          Text(
+            orderCode,
+            style: AppTypography.mono.copyWith(
+              fontSize: 11,
+              color: AppColors.textSecondary,
+            ),
+          ),
+          InfoBox(
+            key: const Key('payment-expired-banner'),
+            text: currentOrder.isPaymentExpired
+                ? 'Batas waktu pembayaran 24 jam telah berakhir sehingga pesanan ini dibatalkan otomatis.'
+                : 'Pesanan berstatus "${currentOrder.statusPesanan}" dan tidak dapat dibayar lagi.',
+            tone: SakuTone.danger,
+            fontWeight: FontWeight.w600,
+          ),
+          SakuButton(
+            label: 'Kembali',
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+        ],
+      );
+    }
+
     return SakuScreen(
       background: AppColors.canvasLight,
       showBack: true,
@@ -482,6 +521,16 @@ class _EscrowPaymentPageState extends State<EscrowPaymentPage> {
             color: AppColors.textSecondary,
           ),
         ),
+        if (!AppConfig.useMockData &&
+            currentOrder != null &&
+            currentOrder.batasPembayaran != null)
+          InfoBox(
+            text:
+                'Sisa waktu pembayaran: ${formatPaymentCountdown(currentOrder.detikSisaBayar, currentOrder.batasPembayaran)} '
+                '(pesanan otomatis batal jika melewati 24 jam).',
+            tone: SakuTone.escrow,
+            fontWeight: FontWeight.w500,
+          ),
         SakuCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

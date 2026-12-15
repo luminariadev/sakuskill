@@ -209,7 +209,7 @@ class _BarterChatPageState extends State<BarterChatPage> {
       barter: true,
       loading: _loading,
       sending: _sending,
-      hint: 'Ketik pesan diskusi barter...',
+      hint: 'Ketik pesan...',
       messages: _messages,
       quickTemplates: barterTemplates,
       emptyNotice: b != null

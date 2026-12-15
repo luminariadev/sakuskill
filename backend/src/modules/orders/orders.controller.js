@@ -6,9 +6,28 @@ class OrdersController {
     try {
       const created = await ordersService.createOrder(req.user.user_id, req.validated.body);
       return sendSuccess(res, {
-        statusCode: 201,
-        message: 'Order berhasil dibuat dengan snapshot harga dan ketentuan gig.',
+        statusCode: created.upgraded_from_inquiry ? 200 : 201,
+        message: created.is_inquiry
+          ? 'Ruang diskusi awal berhasil dibuka.'
+          : 'Order berhasil dibuat dengan snapshot harga dan ketentuan gig.',
         data: created,
+      });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async submitInquiry(req, res, next) {
+    try {
+      const updated = await ordersService.submitInquiryOrder(
+        req.validated.params.id,
+        req.user,
+        req.validated.body
+      );
+      return sendSuccess(res, {
+        statusCode: 200,
+        message: 'Pengajuan pesanan berhasil dikirim ke penyedia jasa.',
+        data: updated,
       });
     } catch (error) {
       return next(error);

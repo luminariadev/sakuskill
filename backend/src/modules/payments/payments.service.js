@@ -34,6 +34,21 @@ class PaymentsService {
     }
   }
 
+  async _assertPaymentDeadlineOpen(orderId, order) {
+    const expiredNow = await paymentsRepository.expireOrderIfPaymentDeadlinePassed(orderId);
+    if (
+      expiredNow ||
+      (order.status_kode === 'cancelled' &&
+        String(order.alasan_pembatalan || '').includes('24 jam'))
+    ) {
+      throw new AppError(
+        'Batas waktu pembayaran 24 jam telah berakhir sehingga pesanan dibatalkan otomatis.',
+        400,
+        'PAYMENT_DEADLINE_EXPIRED'
+      );
+    }
+  }
+
   async initiatePayment(user, { order_id: orderId, metode_simulasi: metodeSimulasi, catatan }) {
     const order = await paymentsRepository.findOrderById(orderId);
     if (!order) {
@@ -41,6 +56,7 @@ class PaymentsService {
     }
 
     this.assertOnlyCustomer(order, user);
+    await this._assertPaymentDeadlineOpen(orderId, order);
 
     if (order.status_kode !== 'accepted') {
       throw new AppError(
@@ -91,6 +107,7 @@ class PaymentsService {
       throw new AppError('Data order tidak ditemukan.', 404, 'ORDER_NOT_FOUND');
     }
     this.assertOnlyCustomer(order, user);
+    await this._assertPaymentDeadlineOpen(orderId, order);
 
     if (order.status_kode !== 'accepted') {
       throw new AppError(
@@ -133,6 +150,7 @@ class PaymentsService {
       throw new AppError('Data order tidak ditemukan.', 404, 'ORDER_NOT_FOUND');
     }
     this.assertOnlyCustomer(order, user);
+    await this._assertPaymentDeadlineOpen(orderId, order);
 
     if (order.status_kode !== 'accepted') {
       throw new AppError(

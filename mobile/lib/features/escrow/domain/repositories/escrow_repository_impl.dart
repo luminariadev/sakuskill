@@ -124,6 +124,7 @@ class EscrowRepositoryImpl implements EscrowRepository {
     required int hargaDisepakati,
     required int durasiHari,
     String? catatanKlien,
+    bool isInquiry = false,
   }) {
     return _runWithFallback(
       actionName: 'createOrder',
@@ -134,8 +135,37 @@ class EscrowRepositoryImpl implements EscrowRepository {
         hargaDisepakati: hargaDisepakati,
         durasiHari: durasiHari,
         catatanKlien: catatanKlien,
+        isInquiry: isInquiry,
       ),
-      fallbackCall: () => _local.getSampleOrder(),
+      fallbackCall: () => _local.getSampleOrder().copyWith(
+            listingId: listingId,
+            isInquiry: isInquiry,
+          ),
+    );
+  }
+
+  @override
+  Future<EscrowActionResult<EscrowOrderModel>> submitInquiryOrder({
+    required String orderId,
+    required String deskripsiKebutuhan,
+    required int hargaDisepakati,
+    required int durasiHari,
+    String? catatanKlien,
+  }) {
+    return _runWithFallback(
+      actionName: 'submitInquiryOrder',
+      isWrite: true,
+      remoteCall: () => _remote.submitInquiryOrder(
+        orderId: orderId,
+        deskripsiKebutuhan: deskripsiKebutuhan,
+        hargaDisepakati: hargaDisepakati,
+        durasiHari: durasiHari,
+        catatanKlien: catatanKlien,
+      ),
+      fallbackCall: () => _local.getSampleOrder(orderId, 'requested').copyWith(
+            isInquiry: false,
+            harga: hargaDisepakati,
+          ),
     );
   }
 

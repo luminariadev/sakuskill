@@ -21,6 +21,7 @@ import '../../features/discovery/domain/entities/discovery_filter.dart';
 import '../../features/discovery/domain/entities/service_listing.dart';
 import '../../features/discovery/presentation/pages/search_page.dart';
 import '../../features/discovery/presentation/pages/service_detail_page.dart';
+import '../../features/escrow/data/models/escrow_order_model.dart';
 import '../../features/escrow/presentation/pages/appeal_page.dart';
 import '../../features/escrow/presentation/pages/escrow_payment_page.dart';
 import '../../features/escrow/presentation/pages/incoming_order_page.dart';
@@ -98,7 +99,6 @@ abstract final class AppRouter {
     AppRoutes.shell: (_) => const MainShell(),
     AppRoutes.myServices: (_) => const MyServicesPage(),
     AppRoutes.incomingOrders: (_) => const IncomingOrderPage(),
-    AppRoutes.orderChat: (_) => const OrderChatPage(),
     AppRoutes.payment: (_) => const EscrowPaymentPage(),
     AppRoutes.tracking: (_) => const OrderTrackingPage(),
     AppRoutes.workroom: (_) => const WorkroomPage(),
@@ -147,12 +147,25 @@ abstract final class AppRouter {
           builder: (_) => ServiceDetailPage(listing: listing),
         );
 
+      case AppRoutes.orderChat:
+        final arg = settings.arguments;
+        return MaterialPageRoute(
+          settings: settings,
+          builder: (_) => OrderChatPage(
+            order: arg is EscrowOrderModel ? arg : null,
+            listing: arg is ServiceListing ? arg : null,
+          ),
+        );
+
       case AppRoutes.orderService:
-        final listing = settings.arguments;
+        final arg = settings.arguments;
         return MaterialPageRoute(
           settings: settings,
           builder: (_) => OrderCreatePage(
-            listing: listing is ServiceListing ? listing : null,
+            listing: arg is OrderCreateArgs
+                ? arg.listing
+                : (arg is ServiceListing ? arg : null),
+            existingOrder: arg is OrderCreateArgs ? arg.existingOrder : null,
           ),
         );
 

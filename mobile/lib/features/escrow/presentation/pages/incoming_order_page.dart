@@ -20,6 +20,7 @@ import '../../../../core/widgets/saku_surfaces.dart';
 import '../../../auth/data/auth_session.dart';
 import '../../data/datasources/escrow_remote_data_source.dart';
 import '../../data/models/escrow_order_model.dart';
+import '../widgets/cancel_order_sheet.dart';
 
 /// Figma "12 · Pesanan masuk" (sisi penyedia) + "12B · Tolak pesanan"
 /// serta status menunggu / lanjut bayar / batalkan pesanan (sisi pelanggan).
@@ -262,10 +263,7 @@ class _IncomingOrderPageState extends State<IncomingOrderPage> {
       return;
     }
 
-    final reasonText = await showSakuSheet<String>(
-      context,
-      builder: (_) => const _CancelSheet(),
-    );
+    final reasonText = await showCancelOrderSheet(context);
 
     if (reasonText == null || !mounted) return;
 
@@ -553,18 +551,26 @@ class _IncomingOrderPageState extends State<IncomingOrderPage> {
           ] else if (isAccepted) ...[
             SakuButton(
               key: const Key('customer-pay-escrow'),
-              label: 'Lanjut ke Pembayaran',
-              onPressed: () {
-                Navigator.of(context).pushReplacement(
-                  MaterialPageRoute(
-                    builder: (_) => EscrowPaymentPage(order: currentOrder),
-                  ),
-                );
-              },
+              label: currentOrder?.isPaymentExpired == true
+                  ? 'Batas Waktu Pembayaran Habis'
+                  : 'Lanjut ke Pembayaran',
+              onPressed: currentOrder?.isPaymentExpired == true
+                  ? null
+                  : () {
+                      Navigator.of(context).pushReplacement(
+                        MaterialPageRoute(
+                          builder: (_) => EscrowPaymentPage(order: currentOrder),
+                        ),
+                      );
+                    },
             ),
-            const InfoBox(
-              text: 'Penyedia jasa telah menyetujui pesanan Anda. Silakan lakukan pembayaran agar pengerjaan bisa dimulai.',
-              tone: SakuTone.escrow,
+            InfoBox(
+              text: currentOrder?.isPaymentExpired == true
+                  ? 'Batas waktu pembayaran 24 jam telah berakhir.'
+                  : 'Penyedia jasa telah menyetujui pesanan Anda. Selesaikan pembayaran dalam ${formatPaymentCountdown(currentOrder?.detikSisaBayar, currentOrder?.batasPembayaran)} agar pesanan tidak otomatis batal.',
+              tone: currentOrder?.isPaymentExpired == true
+                  ? SakuTone.warning
+                  : SakuTone.escrow,
               fontWeight: FontWeight.w500,
             ),
           ] else ...[
@@ -654,66 +660,6 @@ class _RejectSheetState extends State<_RejectSheet> {
       confirmLabel: 'Konfirmasi Tolak Pesanan',
       confirmVariant: SakuButtonVariant.destructive,
       cancelLabel: 'Kembali (Batal Menolak)',
-      onConfirm: () {
-        final selectedReason = _reasons[_reason];
-        final extra = _noteController.text.trim();
-        final fullReason = extra.isNotEmpty
-            ? '$selectedReason ($extra)'
-            : selectedReason;
-        Navigator.of(context).pop(fullReason);
-      },
-    );
-  }
-}
-
-class _CancelSheet extends StatefulWidget {
-  const _CancelSheet();
-
-  @override
-  State<_CancelSheet> createState() => _CancelSheetState();
-}
-
-class _CancelSheetState extends State<_CancelSheet> {
-  int _reason = 0;
-  final _noteController = TextEditingController();
-
-  static const _reasons = [
-    'Ingin mengubah spesifikasi atau jadwal pesanan',
-    'Menemukan alternatif layanan lain',
-    'Kebutuhan layanan dibatalkan',
-    'Alasan lainnya...',
-  ];
-
-  @override
-  void dispose() {
-    _noteController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return SakuSheetContent(
-      title: 'Batalkan Pesanan Ini?',
-      message:
-          'Karena pembayaran belum diverifikasi, pesanan dapat dibatalkan tanpa penalti. '
-          'Pilih alasan pembatalan:',
-      body: [
-        RadioOptions(
-          options: _reasons,
-          selected: _reason,
-          onChanged: (i) => setState(() => _reason = i),
-        ),
-        SakuTextField(
-          controller: _noteController,
-          label: 'Catatan tambahan (opsional)',
-          hint: 'Tuliskan alasan singkat...',
-          minLines: 2,
-          maxLines: 4,
-        ),
-      ],
-      confirmLabel: 'Konfirmasi Batalkan Pesanan',
-      confirmVariant: SakuButtonVariant.destructive,
-      cancelLabel: 'Kembali',
       onConfirm: () {
         final selectedReason = _reasons[_reason];
         final extra = _noteController.text.trim();

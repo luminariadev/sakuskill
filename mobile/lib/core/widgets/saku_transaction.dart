@@ -1,10 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../motion/saku_motion.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_dimens.dart';
+import '../utils/attachment_handler.dart';
 import '../utils/formatters.dart';
 import 'chat_attachment.dart';
 import 'saku_icon.dart';
@@ -55,8 +57,21 @@ class ChatBubble extends StatelessWidget {
         : AppColors.textPrimary;
     return Align(
       alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
-      child: Container(
-        margin: EdgeInsets.only(left: mine ? 48 : 0, right: mine ? 0 : 48),
+      child: GestureDetector(
+        onLongPress: message.text.trim().isEmpty
+            ? null
+            : () async {
+                await Clipboard.setData(ClipboardData(text: message.text));
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Pesan disalin ke clipboard.'),
+                    duration: Duration(seconds: 2),
+                  ),
+                );
+              },
+        child: Container(
+          margin: EdgeInsets.only(left: mine ? 48 : 0, right: mine ? 0 : 48),
         padding: const EdgeInsets.fromLTRB(10, 7, 10, 6),
         decoration: BoxDecoration(
           color: mine
@@ -120,16 +135,138 @@ class ChatBubble extends StatelessWidget {
           ],
         ),
       ),
+      ),
     );
   }
 }
 
-/// Isi lampiran di gelembung: foto (ketuk = layar penuh) atau kartu dokumen.
+/// Isi lampiran di gelembung: foto (ketuk = layar penuh + unduh/buka) atau kartu dokumen.
 class _AttachmentView extends StatelessWidget {
   const _AttachmentView({required this.attachment, required this.textColor});
 
   final ChatAttachment attachment;
   final Color textColor;
+
+  Future<void> _downloadAttachment(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final savedLocation = await AttachmentHandler.saveToDownloads(attachment);
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('File disimpan ke $savedLocation'),
+          backgroundColor: AppColors.primaryPressed,
+        ),
+      );
+    } catch (e) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('Gagal mengunduh file: $e'),
+          backgroundColor: Colors.red.shade700,
+        ),
+      );
+    }
+  }
+
+  Future<void> _openAttachment(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final opened = await AttachmentHandler.openFile(attachment);
+      if (!opened) {
+        final savedLocation = await AttachmentHandler.saveToDownloads(attachment);
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              'Tidak ada aplikasi pembuka langsung. File disimpan ke $savedLocation',
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('Gagal membuka file: $e'),
+          backgroundColor: Colors.red.shade700,
+        ),
+      );
+    }
+  }
+
+  Future<void> _copyAttachmentName(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    await Clipboard.setData(ClipboardData(text: attachment.name));
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text('Nama file "${attachment.name}" disalin.'),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  Future<void> _showFileActionsSheet(BuildContext context) async {
+    if (attachment.bytes == null || attachment.bytes!.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Isi file belum termuat. Muat ulang chat lalu coba lagi.'),
+        ),
+      );
+      return;
+    }
+
+    await showSakuSheet<void>(
+      context,
+      builder: (ctx) => Material(
+        type: MaterialType.transparency,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 4,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Text(
+                attachment.name,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+            ),
+            ListTile(
+              key: const Key('attachment-action-open'),
+              leading: const Icon(Icons.open_in_new_rounded, color: AppColors.primary),
+              title: const Text('Buka File'),
+              subtitle: const Text('Buka dengan aplikasi pembuka di perangkat'),
+              onTap: () {
+                Navigator.of(ctx).pop();
+                _openAttachment(context);
+              },
+            ),
+            ListTile(
+              key: const Key('attachment-action-download'),
+              leading: const Icon(Icons.download_rounded, color: AppColors.primary),
+              title: const Text('Unduh ke Perangkat'),
+              subtitle: const Text('Simpan ke folder Download/SakuSkill'),
+              onTap: () {
+                Navigator.of(ctx).pop();
+                _downloadAttachment(context);
+              },
+            ),
+            ListTile(
+              key: const Key('attachment-action-copy'),
+              leading: const Icon(Icons.copy_rounded, color: AppColors.textSecondary),
+              title: const Text('Salin Nama File'),
+              onTap: () {
+                Navigator.of(ctx).pop();
+                _copyAttachmentName(context);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -139,12 +276,24 @@ class _AttachmentView extends StatelessWidget {
         key: const Key('chat-attachment-image'),
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute<void>(
-            builder: (_) => Scaffold(
+            builder: (viewerCtx) => Scaffold(
               backgroundColor: Colors.black,
               appBar: AppBar(
                 backgroundColor: Colors.black,
                 foregroundColor: Colors.white,
                 title: Text(attachment.name, overflow: TextOverflow.ellipsis),
+                actions: [
+                  IconButton(
+                    tooltip: 'Unduh Foto',
+                    icon: const Icon(Icons.download_rounded),
+                    onPressed: () => _downloadAttachment(viewerCtx),
+                  ),
+                  IconButton(
+                    tooltip: 'Buka dengan Aplikasi Lain',
+                    icon: const Icon(Icons.open_in_new_rounded),
+                    onPressed: () => _openAttachment(viewerCtx),
+                  ),
+                ],
               ),
               body: InteractiveViewer(
                 child: Center(child: Image.memory(bytes)),
@@ -162,51 +311,77 @@ class _AttachmentView extends StatelessWidget {
         ),
       );
     }
-    return Container(
+    return Material(
       key: const Key('chat-attachment-file'),
-      constraints: const BoxConstraints(maxWidth: 230),
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.04),
+      color: Colors.black.withValues(alpha: 0.04),
+      borderRadius: BorderRadius.circular(8),
+      child: InkWell(
+        onTap: () => _showFileActionsSheet(context),
+        onLongPress: () => _showFileActionsSheet(context),
         borderRadius: BorderRadius.circular(8),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        spacing: 10,
-        children: [
-          Icon(
-            attachment.mime == 'application/pdf'
-                ? Icons.picture_as_pdf_rounded
-                : Icons.insert_drive_file_rounded,
-            size: 30,
-            color: textColor,
-          ),
-          Flexible(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  attachment.name,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: textColor,
-                  ),
+        child: Container(
+          constraints: const BoxConstraints(maxWidth: 240),
+          padding: const EdgeInsets.all(10),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 10,
+            children: [
+              Icon(
+                attachment.mime == 'application/pdf'
+                    ? Icons.picture_as_pdf_rounded
+                    : Icons.insert_drive_file_rounded,
+                size: 28,
+                color: textColor,
+              ),
+              Flexible(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      attachment.name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: textColor,
+                      ),
+                    ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 4,
+                      children: [
+                        Text(
+                          attachment.sizeLabel,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                        const Flexible(
+                          child: Text(
+                            '· Unduh / Buka',
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
-                Text(
-                  attachment.sizeLabel,
-                  style: const TextStyle(
-                    fontSize: 11,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ],
-            ),
+              ),
+              Icon(
+                Icons.download_for_offline_outlined,
+                size: 18,
+                color: textColor.withValues(alpha: 0.75),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -220,7 +395,7 @@ class ChatThread extends StatefulWidget {
     this.messages,
     this.onSendMessage,
     this.sending = false,
-    this.hint = 'Ketik pesan kesepakatan...',
+    this.hint = 'Ketik pesan...',
     this.barter = false,
     this.showComposer = true,
     this.newestFirst = false,
@@ -314,7 +489,7 @@ class PinnedChatScaffold extends StatefulWidget {
     this.loading = false,
     this.sending = false,
     this.barter = false,
-    this.hint = 'Ketik pesan kesepakatan...',
+    this.hint = 'Ketik pesan...',
     this.emptyNotice,
     this.onAttach,
     this.newestFirst = false,
@@ -572,14 +747,14 @@ class ChatComposer extends StatelessWidget {
     // Gaya WhatsApp: kotak pesan membulat (pesan cepat, lampiran, teks) +
     // tombol kirim bulat hijau di sebelahnya.
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
+      crossAxisAlignment: CrossAxisAlignment.center,
       spacing: 8,
       children: [
         Expanded(
           // Tanpa `alignment`: Container ber-alignment melebar ke tinggi
           // maksimum, sehingga di bottomBar kolom ketik memenuhi layar.
           child: Container(
-            padding: const EdgeInsets.fromLTRB(4, 0, 8, 0),
+            padding: const EdgeInsets.fromLTRB(6, 0, 12, 0),
             constraints: const BoxConstraints(minHeight: 46),
             decoration: BoxDecoration(
               color: AppColors.cardSurface,
@@ -593,15 +768,18 @@ class ChatComposer extends StatelessWidget {
               ],
             ),
             child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 IconButton(
                   key: const Key('chat-quick-insert'),
                   tooltip: 'Sisipkan pesan cepat atau tautan',
                   onPressed: () => _openQuickTemplates(context),
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints.tightFor(width: 36, height: 44),
+                  visualDensity: VisualDensity.compact,
                   icon: const SakuIcon(
                     SakuIcons.plus,
-                    size: 18,
+                    size: 20,
                     color: AppColors.textSecondary,
                   ),
                 ),
@@ -610,11 +788,16 @@ class ChatComposer extends StatelessWidget {
                     key: const Key('chat-attach'),
                     tooltip: 'Lampirkan foto atau dokumen',
                     onPressed: sending ? null : onAttach,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints.tightFor(width: 36, height: 44),
+                    visualDensity: VisualDensity.compact,
                     icon: const Icon(
                       Icons.attach_file_rounded,
+                      size: 20,
                       color: AppColors.textSecondary,
                     ),
                   ),
+                const SizedBox(width: 2),
                 Expanded(
                   child: TextField(
                     key: const Key('chat-input'),
@@ -623,6 +806,7 @@ class ChatComposer extends StatelessWidget {
                     textInputAction: TextInputAction.send,
                     minLines: 1,
                     maxLines: 4,
+                    textAlignVertical: TextAlignVertical.center,
                     style: const TextStyle(
                       fontSize: 14,
                       color: AppColors.textPrimary,
@@ -630,11 +814,12 @@ class ChatComposer extends StatelessWidget {
                     decoration: InputDecoration(
                       isDense: true,
                       filled: false,
-                      contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                      contentPadding: const EdgeInsets.symmetric(vertical: 11),
                       border: InputBorder.none,
                       enabledBorder: InputBorder.none,
                       focusedBorder: InputBorder.none,
                       hintText: hint,
+                      hintMaxLines: 1,
                       hintStyle: const TextStyle(
                         fontSize: 13,
                         color: AppColors.textSecondary,
