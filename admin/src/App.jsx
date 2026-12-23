@@ -77,7 +77,7 @@ export function AppContent() {
       if (document.visibilityState === 'visible') {
         loadAllData({ silent: true });
       }
-    }, 8000);
+    }, 60000);
     const onFocusOrVisible = () => {
       if (document.visibilityState === 'visible') {
         loadAllData({ silent: true });

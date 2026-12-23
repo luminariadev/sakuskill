@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "regions": ["cle1"],
+  "regions": ["sin1"],
   "installCommand": "npm --prefix admin ci --include=dev && npm --prefix backend ci --omit=dev",
   "buildCommand": "node scripts/vercel-build.js",
   "outputDirectory": "vercel-public",

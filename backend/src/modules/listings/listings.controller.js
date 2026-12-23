@@ -5,6 +5,7 @@ class ListingsController {
   async getCategories(req, res, next) {
     try {
       const data = await listingsService.listCategoriesAndSkills();
+      res.set('Cache-Control', 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400');
       return sendSuccess(res, {
         statusCode: 200,
         message: 'Daftar kategori dan keterampilan berhasil dimuat.',

@@ -51,9 +51,9 @@ class _BarterChatPageState extends State<BarterChatPage> {
       unawaited(AppScope.of(context).barterDataSource.markMessagesRead(b.id));
       _loadMessages(b.id);
       _pollTimer = Timer.periodic(
-        const Duration(seconds: 5),
+        const Duration(seconds: 15),
         (_) {
-          if (!mounted) return;
+          if (!mounted || !TickerMode.of(context)) return;
           _loadMessages(b.id, silent: true);
         },
       );

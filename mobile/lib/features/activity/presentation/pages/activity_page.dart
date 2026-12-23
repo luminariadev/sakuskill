@@ -65,7 +65,7 @@ class _ActivityPageState extends State<ActivityPage> {
     } else {
       _loadOrders();
     }
-    _pollTimer = Timer.periodic(const Duration(seconds: 20), (_) {
+    _pollTimer = Timer.periodic(const Duration(seconds: 60), (_) {
       if (!mounted || !TickerMode.of(context)) return;
       _loadOrders(silent: true);
     });

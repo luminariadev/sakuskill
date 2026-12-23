@@ -53,7 +53,7 @@ class _BarterWorkroomPageState extends State<BarterWorkroomPage> {
     if (b != null && b.id.isNotEmpty && !AppConfig.useMockData) {
       _refreshDetail(b.id);
       _pollTimer = Timer.periodic(
-        const Duration(seconds: 12),
+        const Duration(seconds: 30),
         (_) {
           if (!mounted || !TickerMode.of(context)) return;
           _refreshDetail(b.id);

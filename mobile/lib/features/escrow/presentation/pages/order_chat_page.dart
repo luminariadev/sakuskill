@@ -63,12 +63,16 @@ class _OrderChatPageState extends State<OrderChatPage> {
   void _startPolling(String orderId) {
     if (orderId.isEmpty) return;
     _pollTimer?.cancel();
+    var tick = 0;
     _pollTimer = Timer.periodic(
-      const Duration(seconds: 5),
+      const Duration(seconds: 15),
       (_) {
-        if (!mounted) return;
+        if (!mounted || !TickerMode.of(context)) return;
+        tick++;
         _loadMessages(orderId, silent: true);
-        _refreshOrderDetail(orderId);
+        if (tick % 2 == 0) {
+          _refreshOrderDetail(orderId);
+        }
       },
     );
   }

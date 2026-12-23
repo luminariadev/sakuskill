@@ -57,7 +57,11 @@ class UsersController {
       }
       const buffer = Buffer.from(match[2], 'base64');
       res.set('Content-Type', match[1]);
-      res.set('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
+      if (req.query && req.query.v) {
+        res.set('Cache-Control', 'public, max-age=31536000, s-maxage=31536000, immutable');
+      } else {
+        res.set('Cache-Control', 'public, max-age=86400, s-maxage=86400, stale-while-revalidate=604800');
+      }
       return res.status(200).send(buffer);
     } catch (error) {
       return next(error);

@@ -48,8 +48,11 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
     _order = widget.order ?? (args is EscrowOrderModel ? args : null);
     _syncLatestDetail();
     _pollTimer = Timer.periodic(
-      const Duration(seconds: 5),
-      (_) => _syncLatestDetail(),
+      const Duration(seconds: 20),
+      (_) {
+        if (!mounted || !TickerMode.of(context)) return;
+        _syncLatestDetail();
+      },
     );
   }
 

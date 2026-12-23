@@ -22,7 +22,7 @@ abstract final class AppConfig {
   }
 
   /// Base URL sesuai docs/API_CONTRACT.md. Default mengarah ke backend HTTPS
-  /// cloud di Vercel + Neon (`https://sakuskill.vercel.app/api/v1`, bisa
+  /// cloud di Vercel + Neon (`https://sakuskill-five.vercel.app/api/v1`, bisa
   /// di-override saat build atau runtime lewat `--dart-define=API_BASE_URL=...`)
   /// sehingga HP langsung terhubung dari jaringan mana pun secara real-time.
   static String get apiBaseUrl {
@@ -30,7 +30,7 @@ abstract final class AppConfig {
       return customServerUrl!;
     }
     if (_apiOverride.isNotEmpty) return _apiOverride;
-    return 'https://sakuskill.vercel.app/api/v1';
+    return 'https://sakuskill-five.vercel.app/api/v1';
   }
 
   /// Mengubah path media relatif (mis. `/users/<id>/avatar?v=...`) menjadi URL

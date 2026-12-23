@@ -133,7 +133,7 @@ class _InboxPageState extends State<InboxPage> {
       _loadConversations();
     }
     _pollTimer = Timer.periodic(
-      const Duration(seconds: 20),
+      const Duration(seconds: 60),
       (_) {
         if (!mounted || !TickerMode.of(context)) return;
         _loadConversations(silent: true);
