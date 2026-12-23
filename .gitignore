@@ -54,3 +54,5 @@ backend/logs/
 # Vercel local CLI & build output
 .vercel/
 vercel-public/
+.vercel
+.env*
