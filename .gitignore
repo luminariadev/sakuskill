@@ -1,55 +1,58 @@
-# Miscellaneous
-*.class
-*.log
-*.pyc
-*.swp
-.DS_Store
-.atom/
-.build/
-.buildlog/
-.history
-.svn/
-.swiftpm/
-
-# IDE & Editors
-*.iml
-*.ipr
-*.iws
-.idea/
-.vscode/
-
-# Flutter / Dart / Pub
-**/doc/api/
-**/ios/Flutter/.last_build_id
-.dart_tool/
-.flutter-plugins
-.flutter-plugins-dependencies
-.pub-cache/
-.pub/
-/build/
-/coverage/
-coverage/
-
-# Android Studio / Gradle
-/android/app/debug
-/android/app/profile
-/android/app/release
-/android/local.properties
-android/local.properties
-.gradle/
-android/.gradle/
-android/captures/
-android/app/build/
-*.keystore
-*.jks
-
-# iOS / Xcode
-ios/Pods/
-ios/.symlinks/
-ios/Flutter/Generated.xcconfig
-ios/Flutter/flutter_export_environment.sh
-
-# Environment & Sensitive configs
+# Node / Express
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
 .env
-.env*.local
+.env.*
 !.env.example
+
+# Flutter / Dart
+build/
+.dart_tool/
+mobile/.dart_tool/
+mobile/.flutter-plugins
+mobile/.flutter-plugins-dependencies
+mobile/.packages
+mobile/build/
+mobile/android/.gradle/
+mobile/android/local.properties
+mobile/ios/.symlinks/
+mobile/ios/Flutter/Flutter.framework
+mobile/ios/Flutter/Flutter.podspec
+mobile/ios/Flutter/Generated.xcconfig
+mobile/ios/Flutter/app.framework
+mobile/linux/flutter/ephemeral/
+mobile/windows/flutter/ephemeral/
+mobile/macos/Flutter/ephemeral/
+
+# IDE / Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Operating System
+.DS_Store
+Thumbs.db
+
+# Postman local workspace
+.postman/
+postman/
+
+# Output graphify (knowledge graph lokal, bisa dibangun ulang)
+graphify-out/
+
+# Android build outputs & binaries
+*.apk
+*.aab
+
+# Runtime backend request logs
+backend/logs/
+
+# Vercel local CLI & build output
+.vercel/
+vercel-public/
+.vercel
+.env*

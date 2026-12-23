@@ -1,0 +1,25 @@
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bgGrad" x1="96" y1="32" x2="928" y2="992" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#10B981"/>
+      <stop offset="1" stop-color="#047857"/>
+    </linearGradient>
+  </defs>
+  <rect x="32" y="32" width="960" height="960" rx="256" fill="url(#bgGrad)"/>
+  <g transform="translate(512, 512) scale(1.06) translate(-512, -512)">
+    
+  <g transform="translate(316.93, 296.96) scale(8.5364, 8.5356)">
+    <path d="M2.22704 13.7109V2.22656H43.477V13.7109M43.477 33.1641C41.602 41.6016 33.1645 48.1641 22.852 53.0859C12.5395 48.1641 4.10204 41.6016 2.22704 33.1641"
+      stroke="white" stroke-width="4.45312" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  </g>
+  <g transform="translate(254.98, 402.94) scale(8.5341, 8.5396)">
+    <path d="M30.1172 11.6016C24.0234 4.57031 19.5703 2.22656 13.7109 2.22656C6.91406 2.22656 2.22656 6.44531 2.22656 11.6016C2.22656 16.7578 6.91406 20.9766 13.7109 20.9766C19.5703 20.9766 24.0234 18.6328 30.1172 11.6016ZM30.1172 11.6016C36.2109 4.57031 40.6641 2.22656 46.5234 2.22656C53.3203 2.22656 58.0078 6.44531 58.0078 11.6016C58.0078 16.7578 53.3203 20.9766 46.5234 20.9766C40.6641 20.9766 36.2109 18.6328 30.1172 11.6016Z"
+      stroke="white" stroke-width="4.45312" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  </g>
+  <g transform="translate(706.05, 218.01) scale(8.5298, 8.5298)">
+    <path d="M5.625 0C6.32812 3.98438 7.26562 4.92188 11.25 5.625C7.26562 6.32812 6.32812 7.26562 5.625 11.25C4.92188 7.26562 3.98438 6.32812 0 5.625C3.98438 4.92188 4.92188 3.98438 5.625 0Z"
+      fill="white"/>
+  </g>
+
+  </g>
+</svg>

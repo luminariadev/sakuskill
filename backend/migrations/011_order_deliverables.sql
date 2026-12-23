@@ -1,0 +1,9 @@
+BEGIN;
+
+ALTER TABLE orders
+  ADD COLUMN IF NOT EXISTS tautan_berkas TEXT,
+  ADD COLUMN IF NOT EXISTS catatan_penyedia TEXT,
+  ADD COLUMN IF NOT EXISTS mockup_url TEXT,
+  ADD COLUMN IF NOT EXISTS deliverable_dikirim_pada TIMESTAMPTZ;
+
+COMMIT;
